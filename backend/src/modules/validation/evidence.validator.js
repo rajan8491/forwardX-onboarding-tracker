@@ -24,7 +24,7 @@ export function inspectDocument(pages) {
   for (const entry of pages) {
     const { page, text } = entry ?? {}
     if (!Number.isSafeInteger(page) || page < 1 || seen.has(page) || !isBoundedText(text)) return null
-    textLength += text.length
+    textLength += [...text].length
     if (textLength > MAX_TEXT_LENGTH) return null
     seen.add(page)
     hasText ||= Boolean(text.trim())

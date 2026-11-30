@@ -2,7 +2,8 @@
 export const MAX_TEXT_LENGTH = 20_000
 
 export function isBoundedText(value) {
-  return typeof value === 'string' && value.length <= MAX_TEXT_LENGTH
+  return typeof value === 'string' && (value.length <= MAX_TEXT_LENGTH ||
+    (value.length <= 2 * MAX_TEXT_LENGTH && [...value].length <= MAX_TEXT_LENGTH))
 }
 
 export function normalizeText(value) {

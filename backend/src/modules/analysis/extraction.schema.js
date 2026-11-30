@@ -91,10 +91,15 @@ export function validateExtraction(value) {
 }
 
 export function parseDocumentPages(documentText) {
-  if (typeof documentText !== 'string' || documentText.length === 0 || documentText.length > MAX_DOCUMENT_CHARS) {
+  if (typeof documentText !== 'string' || documentText.length === 0 ||
+      documentText.length > 2 * MAX_DOCUMENT_CHARS + 32 * MAX_PAGE_COUNT) {
     throw new MalformedOutputError('Document text must be a non-empty string within the configured limit')
   }
-  const matches = [...documentText.matchAll(/^\s*---\s*PAGE\s+(\d+)\s*---\s*$/gim)]
+  const header = /^---[ \t]+PAGE[ \t]+(\d+)[ \t]+---[ \t]*\r?(?:\n|$)/gim
+  const matches = [...documentText.matchAll(header)]
+  if (matches.length > MAX_PAGE_COUNT || [...documentText.replace(header, '')].length > MAX_DOCUMENT_CHARS) {
+    throw new MalformedOutputError('Document exceeds the configured text or page limit')
+  }
   if (matches.length === 0) return [{ page: 1, text: documentText }]
 
   const pages = []
@@ -105,6 +110,5 @@ export function parseDocumentPages(documentText) {
     if (page !== index + 1) throw new MalformedOutputError('Page markers must be sequential starting at 1')
     pages.push({ page, text: documentText.slice(start, end).trim() })
   }
-  if (pages.length > MAX_PAGE_COUNT) throw new MalformedOutputError('Document exceeds the configured page limit')
   return pages
 }

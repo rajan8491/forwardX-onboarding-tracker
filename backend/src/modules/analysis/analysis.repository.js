@@ -15,7 +15,7 @@ export async function insertRun(db, { applicationId, revision, leaseMs, mode, mo
 
 export async function findLatestRun(db, applicationId, revision) {
   const { rows: [row] } = await db.query(`
-    SELECT id, revision, run_status, mode, declared_snapshot, extracted_fields
+    SELECT id, revision, run_status, mode, policy_version, declared_snapshot, extracted_fields
     FROM analysis_runs WHERE application_id = $1 AND revision = $2
     ORDER BY created_at DESC, id DESC LIMIT 1
   `, [applicationId, revision])

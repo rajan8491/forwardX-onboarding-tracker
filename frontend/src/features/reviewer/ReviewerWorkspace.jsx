@@ -118,7 +118,7 @@ function ReviewerCase({ api, id, onBack }) {
               disabled={busy || Boolean(error) || !Number.isInteger(application.version)}
               onDecision={(decision) => mutate((version) =>
                 api.decideApplication(id, { ...decision, version }), 'Review decision recorded.')} />
-            <Timeline timeline={application.timeline ?? []} />
+            <Timeline timeline={application.timeline} decisions={application.reviewDecisions} />
           </div>
         </div>
       )}

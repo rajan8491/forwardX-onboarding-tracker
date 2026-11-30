@@ -1,3 +1,5 @@
+import { WorkflowError } from '../modules/applications/workflow-input.js'
+
 const errors = {
   INVALID_INPUT: [400, 'Invalid request.'],
   INVALID_CREDENTIALS: [401, 'Invalid email or password.'],
@@ -9,6 +11,17 @@ const errors = {
   RATE_LIMITED: [429, 'Too many requests. Please try again later.'],
   INTERNAL_ERROR: [500, 'An unexpected error occurred.'],
   AUTH_UNAVAILABLE: [503, 'Sign-in is temporarily unavailable.'],
+  WORKFLOW_UNAVAILABLE: [503, 'The application workflow is temporarily unavailable.'],
+  INVALID_EVIDENCE: [400, 'Check the evidence references for the current revision.'],
+  UNAUTHENTICATED: [401, 'A valid bearer token is required.'],
+  APPLICATION_NOT_FOUND: [404, 'Application not found.'],
+  STALE_VERSION: [409, 'The case has changed. Reload it and try again.'],
+  INVALID_TRANSITION: [409, 'This action is unavailable for the current case status.'],
+  ANALYSIS_ACTIVE: [409, 'An analysis is already in progress.'],
+  ANALYSIS_REQUIRED: [409, 'The current revision requires a completed analysis.'],
+  BLOCKING_ISSUES: [409, 'Resolve the outstanding issues before proceeding.'],
+  DOCUMENT_TOO_LARGE: [413, 'The document exceeds the upload or text limit.'],
+  UNSUPPORTED_DOCUMENT: [415, 'Upload a UTF-8 TXT document.'],
 }
 
 export class ApiError extends Error {
@@ -31,6 +44,7 @@ export function handleError(error, req, res, next) {
   }
   let code = 'INTERNAL_ERROR'
   if (error instanceof ApiError) code = error.code
+  else if (error instanceof WorkflowError && Object.hasOwn(errors, error.code)) code = error.code
   else if (Object.hasOwn(parserErrors, error.type)) code = parserErrors[error.type]
   else if (error instanceof URIError && error.status === 400) code = 'INVALID_INPUT'
   const [status, message] = errors[code]

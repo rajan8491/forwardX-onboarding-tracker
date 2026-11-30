@@ -135,7 +135,7 @@ function CustomerCase({ api, id, onBack }) {
           </div>
           <div className="stack">
             <Evidence application={application} />
-            <Timeline timeline={application.timeline ?? []} />
+            <Timeline timeline={application.timeline} decisions={application.reviewDecisions} />
           </div>
         </div>
       )}

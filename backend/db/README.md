@@ -4,16 +4,16 @@
 
 Use Node.js 22 and PostgreSQL. Create an empty local database named `onboardiq_demo` and a separate `onboardiq_test` database. The test connection needs permission to create a temporary schema in the test database.
 
-Run these commands from `backend/`. This local install is available while Rajan owns the shared dependency manifest and npm scripts.
+From the repository root, configure the private root `.env`, install the locked backend dependencies and run the migration and seed commands.
 
 ```sh
-npm install --no-save --package-lock=false --legacy-peer-deps pg@8.23.1 bcrypt@6.0.0 multer@2.5.0 zod@4.6.7 vitest@4.1.12 supertest@7.3.2
-node --env-file-if-exists=.env db/migrate.js
-node --env-file-if-exists=.env db/seeds/demo.js
-node --env-file-if-exists=.env ./node_modules/vitest/vitest.mjs run tests
+npm ci --prefix backend
+npm run db:migrate --prefix backend
+npm run db:seed --prefix backend
+npm test --prefix backend
 ```
 
-Set these values in the shell or in the gitignored `backend/.env` before the corresponding commands.
+Export `TEST_DATABASE_URL` for the isolated integration suites.
 
 | Variable | Value |
 | --- | --- |
@@ -49,28 +49,22 @@ The schema follows [Architecture.md](../../Architecture.md). It uses account ema
 
 ## Controller and AI integration
 
-The checkout contains an Express scaffold. The runtime route controllers, auth middleware, extraction schema and adapters, policy evaluator, and labelled fixture pack still need to be merged. These service interfaces bridge the Stage 2 architecture to those modules.
-
-**Rajan.** Register the dependencies and npm scripts in the shared backend package, then construct the services with one app-wide `pg` pool. `db/postgres.js` can supply the pool if the server has none. Pass the verified `{ id, role }` actor from JWT middleware and the active account lookup. Validate and convert HTTP route and query values before invoking the service.
+Express constructs the workflow with the application PostgreSQL pool, verifies the active account for each request, and mounts the routes under `/api/v1`. [Composition](../src/config/workflow.js) · [HTTP contract](../../contracts/openapi.yaml)
 
 | Entry point | Calls |
 | --- | --- |
 | `createApplicationService({ pool })` | `create(actor, fields)`, `list(actor, query)`, `get(actor, id)`, `update(actor, id, { version, ...fields })` |
 | `uploadTxt` and `createDocumentService({ pool })` | Run `uploadTxt` after auth. Invoke `upload(actor, id, { version: req.body.version, document: req.document })`. |
 | `createAnalysisService({ pool, provider, extractionSchema, evaluate, policyVersion })` | `analyze(actor, id, { version })` |
-| `createReviewService({ pool })` | `list(actor, query)`, `decide(actor, id, { version, action, reason, evidenceReferences })` |
+| `createReviewService({ pool })` | `list(actor, query)`, `decide(actor, id, { version, action, reason, verifiedEvidence })` |
 
 Map `WorkflowError.code` to the architecture error envelope. Use 400 for `INVALID_INPUT` and `INVALID_EVIDENCE`, 401 for `UNAUTHENTICATED`, 403 for `FORBIDDEN`, 404 for `APPLICATION_NOT_FOUND`, 409 for `STALE_VERSION`, `INVALID_TRANSITION`, `ANALYSIS_ACTIVE`, `ANALYSIS_REQUIRED` and `BLOCKING_ISSUES`, 413 for `DOCUMENT_TOO_LARGE` and 415 for `UNSUPPORTED_DOCUMENT`. Send a generic 500 on unexpected database or server errors. Protect the upload middleware with auth, role checks and the agreed route rate limit.
 
-**Lenin.** Pass the existing live or mock adapter as `provider = { mode, modelId, promptVersion, extract }`. The workflow calls `extract(documentText, extractionSchema, { signal })` with numbered text, with a 20-second provider deadline and a 60-second lease by default. Use the existing strict Zod extraction schema for `fullName`, `dateOfBirth` and `address`. The adapter can preserve `PROVIDER_TIMEOUT` or `PROVIDER_MALFORMED_OUTPUT` as error codes. The workflow assigns other provider failures `PROVIDER_UNAVAILABLE`.
-
-**Manoj.** Adapt the validation and policy output to `evaluate({ declared, pages, extraction })`. Return `{ status, extractedFields, issues }` with the source-validated extraction in the agreed field shape. Each issue supplies `{ field, code, blocking, evidence?, action? }`, with `field: null` for case-level issues and `evidence: { page, quote }` when cited. Preserve every material blocker on mixed cases. Share the labelled fixture pack for the six demos below.
-
-**Deepak.** Refresh the case after a 409 and poll while it is `ANALYZING`. Detail responses include current issues, a timeline, reviewer reasons in `reviewDecisions`, and `analysisMode` once a run exists. Reviewer detail also includes parsed pages. Use the current version for all mutations. The proposed ambiguity reference payload is `evidenceReferences: [{ issueId, page, quote }]`. This demo resolves eligible `NAME_AMBIGUOUS` issues with matching source evidence if all open issues can be resolved. Cases with remaining issues require a correction or rejection decision. The reviewer queue defaults to `MANUAL_REVIEW` and `READY_FOR_REVIEW` and also accepts explicit correction or terminal status filters.
+The extraction adapter returns fields and provider metadata. The workflow passes the declared snapshot, numbered pages and extracted fields into the local validator. Customer responses expose current issues. Reviewer responses also expose the source-checked fields, document pages, policy version, verified references and allowed decisions. An ambiguity decision accepts `verifiedEvidence: [{ issueId, sourceRef }]`. The service validates the current issue and document quote and records the independent source and decision together.
 
 ## Demo cases and verification
 
-The account seed creates the two sign-in identities. Set up cases with Manoj's shared synthetic TXT fixtures after the labelled pack is available. Enter complete declared fields for each application before uploading the corresponding document.
+The account seed creates the two sign-in identities. The [demo TXT](../../sample-data/demo-correction.txt) is ready for a browser rehearsal. Enter complete declared fields for each application before uploading the corresponding document.
 
 | Case | Expected analysis outcome |
 | --- | --- |
@@ -81,4 +75,4 @@ The account seed creates the two sign-in identities. Set up cases with Manoj's s
 | Date conflict and name ambiguity | `MANUAL_REVIEW` with both issues visible and the date conflict blocking approval. |
 | Provider failure | `MANUAL_REVIEW` with `AI_UNAVAILABLE`. Use a mock timeout or unavailable response. |
 
-The PostgreSQL suite uses temporary schemas in the dedicated test database and deterministic test doubles for the extraction and policy interfaces. The full JWT and browser journey, provider evaluation, and labelled fixture demo depend on the corresponding teammate modules. PDF intake is deferred.
+The PostgreSQL suite uses temporary schemas in the dedicated test database and deterministic test doubles for the extraction and policy interfaces. The [integration results](../../docs/04-test-results.md) cover the full JWT and browser journey, live provider smoke and labelled fixtures. PDF intake is deferred.

@@ -1,8 +1,9 @@
 import { loadEnvFile } from 'node:process'
-import { Pool } from 'pg'
+import { createPool } from '../db/postgres.js'
 import { createApp } from './app.js'
 import { readConfig } from './config/env.js'
 import { createAccounts } from './modules/auth/accounts.js'
+import { createWorkflow } from './config/workflow.js'
 
 try {
   loadEnvFile(new URL('../../.env', import.meta.url))
@@ -10,14 +11,9 @@ try {
   if (error.code !== 'ENOENT') throw error
 }
 const config = readConfig(process.env)
-const pool = config.DATABASE_URL ? new Pool({
-  connectionString: config.DATABASE_URL,
-  max: 10, connectionTimeoutMillis: 3000, statement_timeout: 5000,
-}) : undefined
-pool?.on('error', () => console.error('PostgreSQL connection lost.'))
-
-const app = createApp({ config, accounts: pool && createAccounts(pool) })
-const server = app.listen(config.PORT, () => {
+const pool = config.DATABASE_URL && createPool(config.DATABASE_URL)
+const app = createApp({ config, accounts: pool && createAccounts(pool), workflow: pool && createWorkflow(pool, config) })
+const server = app.listen(config.PORT, config.HOST, () => {
   console.log('Server listening on port ' + config.PORT)
 })
 function shutdown() {
