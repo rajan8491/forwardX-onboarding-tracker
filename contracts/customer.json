@@ -1,0 +1,46 @@
+{
+  "login": {
+    "accessToken": "<access token>",
+    "user": {
+      "id": "135efcf9-2cfc-4dc8-b2b2-ce55cd7c07ed",
+      "email": "applicant@example.test",
+      "role": "CUSTOMER"
+    }
+  },
+  "list": {
+    "items": [{
+      "id": "f3b6e01a-0f39-4aab-9b98-1dc6d6722fdd",
+      "status": "CORRECTION_REQUIRED",
+      "revision": 2,
+      "version": 4
+    }],
+    "limit": 20,
+    "offset": 0
+  },
+  "detail": {
+    "id": "f3b6e01a-0f39-4aab-9b98-1dc6d6722fdd",
+    "status": "CORRECTION_REQUIRED",
+    "revision": 2,
+    "version": 4,
+    "fullName": "Alex Rivera",
+    "dateOfBirth": "2002-05-15",
+    "address": "12 Example Road",
+    "document": { "mediaType": "text/plain", "revision": 2 },
+    "analysisMode": "mock",
+    "issues": [{
+      "field": "dateOfBirth",
+      "code": "DOB_CONFLICT",
+      "blocking": true,
+      "declared": "2002-05-15",
+      "extracted": "2001-05-15",
+      "evidence": { "page": 1, "quote": "DOB: 15 May 2001" },
+      "action": "CONFIRM_AND_CORRECT"
+    }],
+    "timeline": [
+      { "status": "DRAFT", "revision": 1, "createdAt": "2026-11-30T09:00:00Z" },
+      { "status": "DRAFT", "revision": 2, "createdAt": "2026-11-30T09:01:00Z" },
+      { "status": "ANALYZING", "revision": 2, "createdAt": "2026-11-30T09:02:00Z" },
+      { "status": "CORRECTION_REQUIRED", "revision": 2, "createdAt": "2026-11-30T09:02:01Z" }
+    ]
+  }
+}
