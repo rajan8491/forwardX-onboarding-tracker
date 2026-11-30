@@ -1,0 +1,584 @@
+openapi: 3.0.3
+info:
+  title: OnboardIQ API
+  version: 0.1.0
+  description: |
+    First team contract for the synthetic customer onboarding demo on build/api.
+    The Available tag identifies implemented endpoints. The Planned tag describes
+    the application and review interfaces for integration. Those routes currently return 404.
+    Send JSON unless the operation specifies multipart form data. JSON bodies are limited
+    to 32 KiB. Each response carries X-Request-Id. An API error repeats that ID in error.requestId.
+servers:
+  - url: http://localhost:5000/api/v1
+    description: Local development (default port)
+tags:
+  - name: Available
+    description: Implemented on build/api. Sign-in requires configured, seeded accounts.
+  - name: Planned
+    description: Proposed workflow contracts for frontend fixtures and service integration.
+security:
+  - bearerAuth: []
+paths:
+  /health:
+    get:
+      tags: [Available]
+      operationId: getHealth
+      summary: Check API health
+      description: Public liveness check. Works before PostgreSQL or sign-in is configured.
+      security: []
+      responses:
+        '200': { $ref: '#/components/responses/Healthy' }
+  /auth/login:
+    post:
+      tags: [Available]
+      operationId: login
+      summary: Sign in
+      description: Use an active seeded account. Five validly shaped attempts per minute are allowed for each IP and normalized email pair. The access token expires after 15 minutes.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Credentials' }
+      responses:
+        '200': { $ref: '#/components/responses/SignedIn' }
+        '400': { $ref: '#/components/responses/InvalidInput' }
+        '401': { $ref: '#/components/responses/InvalidCredentials' }
+        '413': { $ref: '#/components/responses/TooLarge' }
+        '415': { $ref: '#/components/responses/Unsupported' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '500': { $ref: '#/components/responses/Internal' }
+        '503': { $ref: '#/components/responses/AuthUnavailable' }
+  /auth/me:
+    get:
+      tags: [Available]
+      operationId: getCurrentUser
+      summary: Get the current account
+      description: Reads the active account for the bearer token. A disabled account or expired token returns 401.
+      responses:
+        '200': { $ref: '#/components/responses/CurrentUser' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '500': { $ref: '#/components/responses/Internal' }
+        '503': { $ref: '#/components/responses/AuthUnavailable' }
+  /applications:
+    post:
+      tags: [Planned]
+      operationId: createApplication
+      summary: Create a customer draft
+      description: Customer only. The server assigns the owner, ID, DRAFT status, revision and version. An empty JSON object starts an incomplete draft.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DraftFields' }
+      responses:
+        '201': { $ref: '#/components/responses/CaseCreated' }
+        '400': { $ref: '#/components/responses/InvalidInput' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '413': { $ref: '#/components/responses/TooLarge' }
+        '415': { $ref: '#/components/responses/Unsupported' }
+        '500': { $ref: '#/components/responses/Internal' }
+        '503': { $ref: '#/components/responses/AuthUnavailable' }
+    get:
+      tags: [Planned]
+      operationId: listApplications
+      summary: List my applications
+      description: Customer only. The result contains applications owned by the signed-in account.
+      parameters:
+        - { $ref: '#/components/parameters/Limit' }
+        - { $ref: '#/components/parameters/Offset' }
+      responses:
+        '200': { $ref: '#/components/responses/CaseList' }
+        '400': { $ref: '#/components/responses/InvalidInput' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/Internal' }
+        '503': { $ref: '#/components/responses/AuthUnavailable' }
+  /applications/{id}:
+    parameters:
+      - { $ref: '#/components/parameters/ApplicationId' }
+    get:
+      tags: [Planned]
+      operationId: getApplication
+      summary: Read case detail
+      description: The owner or a reviewer can read the current revision. Issues and timeline entries are projected for the caller. Another customer receives 404.
+      responses:
+        '200': { $ref: '#/components/responses/CaseDetail' }
+        '400': { $ref: '#/components/responses/InvalidInput' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/Internal' }
+        '503': { $ref: '#/components/responses/AuthUnavailable' }
+    patch:
+      tags: [Planned]
+      operationId: updateApplication
+      summary: Edit the declared fields
+      description: Owner only. Supply the current version and at least one draft field. An edit in DRAFT or CORRECTION_REQUIRED creates a new draft revision and invalidates the previous analysis.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DraftUpdate' }
+      responses:
+        '200': { $ref: '#/components/responses/CaseDetail' }
+        '400': { $ref: '#/components/responses/InvalidInput' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '413': { $ref: '#/components/responses/TooLarge' }
+        '415': { $ref: '#/components/responses/Unsupported' }
+        '500': { $ref: '#/components/responses/Internal' }
+        '503': { $ref: '#/components/responses/AuthUnavailable' }
+  /applications/{id}/document:
+    post:
+      tags: [Planned]
+      operationId: attachDocument
+      summary: Attach a synthetic TXT document
+      description: Owner only. Send one UTF-8 TXT file up to 2 MiB (2097152 bytes) and the current version. Parsing is bounded to 20000 characters. A replacement creates a new draft revision.
+      parameters:
+        - { $ref: '#/components/parameters/ApplicationId' }
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [file, version]
+              properties:
+                file: { type: string, format: binary }
+                version: { $ref: '#/components/schemas/PositiveInteger' }
+            encoding:
+              file: { contentType: text/plain }
+      responses:
+        '200': { $ref: '#/components/responses/CaseDetail' }
+        '400': { $ref: '#/components/responses/InvalidInput' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '413': { $ref: '#/components/responses/TooLarge' }
+        '415': { $ref: '#/components/responses/Unsupported' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '500': { $ref: '#/components/responses/Internal' }
+        '503': { $ref: '#/components/responses/AuthUnavailable' }
+  /applications/{id}/analyze:
+    post:
+      tags: [Planned]
+      operationId: analyzeApplication
+      summary: Analyze the current revision
+      description: Owner only. Requires all three declared fields and a supported document. Poll case detail while ANALYZING. A provider failure after the run is claimed yields a MANUAL_REVIEW case with a typed issue. Eligible technical failures can be retried before a reviewer acts.
+      parameters:
+        - { $ref: '#/components/parameters/ApplicationId' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/VersionCommand' }
+      responses:
+        '200': { $ref: '#/components/responses/CaseDetail' }
+        '400': { $ref: '#/components/responses/InvalidInput' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '413': { $ref: '#/components/responses/TooLarge' }
+        '415': { $ref: '#/components/responses/Unsupported' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '500': { $ref: '#/components/responses/Internal' }
+        '503': { $ref: '#/components/responses/AuthUnavailable' }
+  /review/applications:
+    get:
+      tags: [Planned]
+      operationId: listReviewApplications
+      summary: Read the review queue
+      description: Reviewer only. Filter review cases by status and paginate the result.
+      parameters:
+        - { $ref: '#/components/parameters/Status' }
+        - { $ref: '#/components/parameters/Limit' }
+        - { $ref: '#/components/parameters/Offset' }
+      responses:
+        '200': { $ref: '#/components/responses/CaseList' }
+        '400': { $ref: '#/components/responses/InvalidInput' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/Internal' }
+        '503': { $ref: '#/components/responses/AuthUnavailable' }
+  /review/applications/{id}/decision:
+    post:
+      tags: [Planned]
+      operationId: recordDecision
+      summary: Record a simulated reviewer decision
+      description: Reviewer only. Supply the latest version and a reason. Resolving ambiguity requires independently verified evidence for each affected issue. Approval requires READY_FOR_REVIEW and cleared blockers on the latest revision. Material conflicts require customer correction and reanalysis.
+      parameters:
+        - { $ref: '#/components/parameters/ApplicationId' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Decision' }
+      responses:
+        '200': { $ref: '#/components/responses/CaseDetail' }
+        '400': { $ref: '#/components/responses/InvalidInput' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '413': { $ref: '#/components/responses/TooLarge' }
+        '415': { $ref: '#/components/responses/Unsupported' }
+        '500': { $ref: '#/components/responses/Internal' }
+        '503': { $ref: '#/components/responses/AuthUnavailable' }
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Send the accessToken from login. Keep it in browser memory.
+  headers:
+    RequestId:
+      description: Server-generated correlation ID for this request.
+      schema: { type: string, format: uuid }
+  parameters:
+    ApplicationId:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    Limit:
+      name: limit
+      in: query
+      description: Proposed page size of 20 by default, up to 100 cases.
+      schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+    Offset:
+      name: offset
+      in: query
+      schema: { type: integer, minimum: 0, default: 0 }
+    Status:
+      name: status
+      in: query
+      schema: { $ref: '#/components/schemas/Status' }
+  responses:
+    Healthy:
+      description: Express is serving requests.
+      headers:
+        X-Request-Id: { $ref: '#/components/headers/RequestId' }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Health' }
+    SignedIn:
+      description: Sign-in succeeded.
+      headers:
+        X-Request-Id: { $ref: '#/components/headers/RequestId' }
+        Cache-Control: { schema: { type: string, enum: [no-store] } }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Session' }
+    CurrentUser:
+      description: Current public account details.
+      headers:
+        X-Request-Id: { $ref: '#/components/headers/RequestId' }
+        Cache-Control: { schema: { type: string, enum: [no-store] } }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/CurrentUser' }
+    CaseCreated:
+      description: New draft and its initial version.
+      headers:
+        X-Request-Id: { $ref: '#/components/headers/RequestId' }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/CaseDetail' }
+    CaseDetail:
+      description: Current role-permitted case detail.
+      headers:
+        X-Request-Id: { $ref: '#/components/headers/RequestId' }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/CaseDetail' }
+    CaseList:
+      description: One page. An empty result has an empty items array.
+      headers:
+        X-Request-Id: { $ref: '#/components/headers/RequestId' }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/CasePage' }
+    InvalidInput:
+      description: Malformed body or invalid fields.
+      headers:
+        X-Request-Id: { $ref: '#/components/headers/RequestId' }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+          example: {"error":{"code":"INVALID_INPUT","message":"Invalid request.","requestId":"3f4276b5-d6f9-4ce5-86d7-13d42dbf4e79"}}
+    InvalidCredentials:
+      description: Unknown email, incorrect password or inactive account.
+      headers:
+        X-Request-Id: { $ref: '#/components/headers/RequestId' }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+          example: {"error":{"code":"INVALID_CREDENTIALS","message":"Invalid email or password.","requestId":"3f4276b5-d6f9-4ce5-86d7-13d42dbf4e79"}}
+    Unauthorized:
+      description: Missing or invalid bearer token, expired session or inactive account.
+      headers:
+        X-Request-Id: { $ref: '#/components/headers/RequestId' }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+          example: {"error":{"code":"UNAUTHORIZED","message":"A valid bearer token is required.","requestId":"3f4276b5-d6f9-4ce5-86d7-13d42dbf4e79"}}
+    Forbidden:
+      description: The role cannot perform this operation.
+      headers:
+        X-Request-Id: { $ref: '#/components/headers/RequestId' }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+          example: {"error":{"code":"FORBIDDEN","message":"Forbidden.","requestId":"3f4276b5-d6f9-4ce5-86d7-13d42dbf4e79"}}
+    NotFound:
+      description: Case is absent or inaccessible to the customer. Unknown API routes also return this envelope.
+      headers:
+        X-Request-Id: { $ref: '#/components/headers/RequestId' }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+          example: {"error":{"code":"NOT_FOUND","message":"Resource not found.","requestId":"3f4276b5-d6f9-4ce5-86d7-13d42dbf4e79"}}
+    Conflict:
+      description: Stale version, invalid transition or concurrent active run. Refetch case detail before taking further action.
+      headers:
+        X-Request-Id: { $ref: '#/components/headers/RequestId' }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+    TooLarge:
+      description: A size limit was exceeded.
+      headers:
+        X-Request-Id: { $ref: '#/components/headers/RequestId' }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+          example: {"error":{"code":"PAYLOAD_TOO_LARGE","message":"Request is too large.","requestId":"3f4276b5-d6f9-4ce5-86d7-13d42dbf4e79"}}
+    Unsupported:
+      description: Unsupported request or file format.
+      headers:
+        X-Request-Id: { $ref: '#/components/headers/RequestId' }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+          example: {"error":{"code":"UNSUPPORTED_MEDIA_TYPE","message":"Unsupported media type.","requestId":"3f4276b5-d6f9-4ce5-86d7-13d42dbf4e79"}}
+    RateLimited:
+      description: Too many attempts in this window.
+      headers:
+        X-Request-Id: { $ref: '#/components/headers/RequestId' }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+          example: {"error":{"code":"RATE_LIMITED","message":"Too many requests. Please try again later.","requestId":"3f4276b5-d6f9-4ce5-86d7-13d42dbf4e79"}}
+    Internal:
+      description: Unexpected server error.
+      headers:
+        X-Request-Id: { $ref: '#/components/headers/RequestId' }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+          example: {"error":{"code":"INTERNAL_ERROR","message":"An unexpected error occurred.","requestId":"3f4276b5-d6f9-4ce5-86d7-13d42dbf4e79"}}
+    AuthUnavailable:
+      description: The account lookup and token signing settings are unconfigured.
+      headers:
+        X-Request-Id: { $ref: '#/components/headers/RequestId' }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+          example: {"error":{"code":"AUTH_UNAVAILABLE","message":"Sign-in is temporarily unavailable.","requestId":"3f4276b5-d6f9-4ce5-86d7-13d42dbf4e79"}}
+  schemas:
+    Health:
+      type: object
+      required: [status]
+      properties:
+        status: { type: string, enum: [ok] }
+    Credentials:
+      type: object
+      additionalProperties: false
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+          description: Sign-in trims and lowercases the address before validation.
+          example: applicant@example.test
+        password:
+          type: string
+          format: password
+          minLength: 1
+          writeOnly: true
+          description: At most 72 UTF-8 bytes. Use the password for the seeded account.
+    User:
+      type: object
+      additionalProperties: false
+      required: [id, email, role]
+      properties:
+        id: { type: string, format: uuid, example: 135efcf9-2cfc-4dc8-b2b2-ce55cd7c07ed }
+        email: { type: string, format: email, example: applicant@example.test }
+        role: { type: string, enum: [CUSTOMER, REVIEWER] }
+    CurrentUser:
+      type: object
+      required: [user]
+      properties:
+        user: { $ref: '#/components/schemas/User' }
+    Session:
+      type: object
+      required: [accessToken, user]
+      properties:
+        accessToken: { type: string, example: '<access token>' }
+        user: { $ref: '#/components/schemas/User' }
+    ErrorEnvelope:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message, requestId]
+          properties:
+            code: { type: string }
+            message: { type: string }
+            requestId: { type: string, format: uuid }
+    PositiveInteger:
+      type: integer
+      minimum: 1
+    Status:
+      type: string
+      enum: [DRAFT, ANALYZING, CORRECTION_REQUIRED, MANUAL_REVIEW, READY_FOR_REVIEW, APPROVED, REJECTED]
+    VersionCommand:
+      type: object
+      additionalProperties: false
+      required: [version]
+      properties:
+        version: { $ref: '#/components/schemas/PositiveInteger' }
+    DraftFields:
+      type: object
+      additionalProperties: false
+      properties:
+        fullName: { type: string, example: Alex Rivera }
+        dateOfBirth: { type: string, format: date, example: '2002-05-15' }
+        address: { type: string, example: 12 Example Road }
+    DraftUpdate:
+      type: object
+      additionalProperties: false
+      required: [version]
+      minProperties: 2
+      properties:
+        version: { $ref: '#/components/schemas/PositiveInteger' }
+        fullName: { type: string }
+        dateOfBirth: { type: string, format: date }
+        address: { type: string }
+      example: { version: 4, dateOfBirth: '2001-05-15' }
+    CaseSummary:
+      type: object
+      required: [id, status, revision, version]
+      properties:
+        id: { type: string, format: uuid, example: f3b6e01a-0f39-4aab-9b98-1dc6d6722fdd }
+        status: { $ref: '#/components/schemas/Status' }
+        revision:
+          type: integer
+          minimum: 1
+          description: Identifies the declared fields and evidence analyzed together.
+        version:
+          type: integer
+          minimum: 1
+          description: Changes on mutation. Send the last read version with the next command.
+    CasePage:
+      type: object
+      required: [items, limit, offset]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/CaseSummary' }
+        limit: { type: integer, minimum: 1, maximum: 100, example: 20 }
+        offset: { type: integer, minimum: 0, example: 0 }
+    CaseDetail:
+      allOf:
+        - $ref: '#/components/schemas/CaseSummary'
+        - type: object
+          required: [fullName, dateOfBirth, address, document, issues, timeline]
+          properties:
+            fullName: { type: string, nullable: true }
+            dateOfBirth: { type: string, format: date, nullable: true }
+            address: { type: string, nullable: true }
+            document:
+              type: object
+              nullable: true
+              required: [mediaType, revision]
+              properties:
+                mediaType: { type: string, example: text/plain }
+                revision: { $ref: '#/components/schemas/PositiveInteger' }
+            analysisMode:
+              type: string
+              enum: [live, mock]
+              description: Present when analysis results exist for the current revision.
+            issues:
+              type: array
+              items: { $ref: '#/components/schemas/Issue' }
+            timeline:
+              type: array
+              items:
+                type: object
+                required: [status, revision, createdAt]
+                properties:
+                  status: { $ref: '#/components/schemas/Status' }
+                  revision: { $ref: '#/components/schemas/PositiveInteger' }
+                  createdAt: { type: string, format: date-time }
+    Issue:
+      type: object
+      required: [code, field, blocking, action]
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Proposed issue identifier supplied to reviewers for a resolvable ambiguity.
+        code:
+          type: string
+          description: Policy issue such as DOB_CONFLICT, MISSING_FIELD, NAME_AMBIGUOUS, UNREADABLE_DOCUMENT or AI_UNAVAILABLE.
+        field: { type: string, nullable: true, description: A case-wide issue uses null. }
+        blocking: { type: boolean }
+        declared: { type: string, nullable: true }
+        extracted: { type: string, nullable: true }
+        evidence:
+          type: object
+          nullable: true
+          required: [page, quote]
+          properties:
+            page: { $ref: '#/components/schemas/PositiveInteger' }
+            quote: { type: string }
+        action: { type: string, example: CONFIRM_AND_CORRECT }
+    Decision:
+      description: RESOLVE_AMBIGUITY includes the issue IDs and the sources the reviewer independently checked.
+      oneOf:
+        - type: object
+          additionalProperties: false
+          required: [version, action, reason]
+          properties:
+            version: { $ref: '#/components/schemas/PositiveInteger' }
+            action: { type: string, enum: [REQUEST_CORRECTION, APPROVE, REJECT] }
+            reason: { type: string, pattern: '\S' }
+        - type: object
+          additionalProperties: false
+          required: [version, action, reason, verifiedEvidence]
+          properties:
+            version: { $ref: '#/components/schemas/PositiveInteger' }
+            action: { type: string, enum: [RESOLVE_AMBIGUITY] }
+            reason: { type: string, pattern: '\S' }
+            verifiedEvidence:
+              type: array
+              minItems: 1
+              description: Proposed wire format linking each affected issue to an independently checked synthetic source.
+              items:
+                type: object
+                additionalProperties: false
+                required: [issueId, sourceRef]
+                properties:
+                  issueId: { type: string, format: uuid }
+                  sourceRef: { type: string, pattern: '\S', example: synthetic-register/record-12 }
