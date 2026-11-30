@@ -51,6 +51,8 @@ function extractField(field, pages) {
 
 export function createMockAdapter({ modelId = 'deterministic-mock' } = {}) {
   return Object.freeze({
+    mode: 'mock',
+    modelId,
     async extract(documentText, _schema) {
       const pages = parseDocumentPages(documentText)
       const fields = {

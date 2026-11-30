@@ -1,25 +1,20 @@
-import express from 'express'
-import { fileURLToPath } from 'node:url'
+import './src/config/env.js'
+import { createPool } from './src/config/database.js'
+import { createApp } from './src/app.js'
 
-const app = express()
-const port = Number(process.env.PORT ?? 5000)
-
-const customers = [
-  { id: 1, name: 'Acme Retail', status: 'In progress' },
-  { id: 2, name: 'Northstar Logistics', status: 'Completed' },
-]
-
-app.get('/api/health', (_req, res) => {
-  res.json({ status: 'ok' })
+process.env.AI_MODE ||= 'mock'
+const pool = createPool()
+const app = createApp({
+  pool,
+  jwtSecret:process.env.JWT_SECRET,
+  issuer:process.env.JWT_ISSUER || 'onboardiq',
+  audience:process.env.JWT_AUDIENCE || 'onboardiq-users',
 })
+const port = Number(process.env.PORT || 5100)
+const server = app.listen(port,() => process.stdout.write(`OnboardIQ API listening on http://localhost:${port}\n`))
 
-app.get('/api/customers', (_req, res) => {
-  res.json(customers)
-})
-
-const frontendDist = fileURLToPath(new URL('../frontend/dist/', import.meta.url))
-app.use(express.static(frontendDist))
-
-app.listen(port, () => {
-  console.log(`Server running at http://localhost:${port}`)
-})
+async function shutdown() {
+  server.close(async () => { await pool.end(); process.exit(0) })
+}
+process.on('SIGINT',shutdown)
+process.on('SIGTERM',shutdown)
