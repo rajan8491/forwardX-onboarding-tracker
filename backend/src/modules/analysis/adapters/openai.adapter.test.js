@@ -33,6 +33,9 @@ test('schema rejects extra keys, invalid calendar dates and invalid found eviden
 test('input parser enforces bounded text and sequential page markers', () => {
   assert.throws(() => parseDocumentPages('x'.repeat(MAX_DOCUMENT_CHARS + 1)), MalformedOutputError)
   assert.throws(() => parseDocumentPages('--- PAGE 2 ---\nName: Test'), MalformedOutputError)
+  const fullPage = '😀'.repeat(MAX_DOCUMENT_CHARS)
+  assert.equal(parseDocumentPages('--- Page 1 ---\n' + fullPage)[0].text, fullPage)
+  assert.throws(() => parseDocumentPages('--- Page 1 ---\n' + fullPage + 'x'), MalformedOutputError)
 })
 
 test('mock extraction is deterministic and accurately identifies mock mode', async () => {

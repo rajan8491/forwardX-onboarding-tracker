@@ -1,44 +1,52 @@
-import express from 'express'
-import multer from 'multer'
-import path from 'node:path'
+import { randomUUID } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
-import { createAuthRouter } from './modules/auth/auth.routes.js'
-import { createApplicationRouter } from './modules/applications/application.routes.js'
-import { createReviewRouter } from './modules/review/review.routes.js'
-import { createConfiguredAdapter } from './modules/analysis/adapters/openai.adapter.js'
-import { HttpError } from './shared/http-error.js'
+import cors from 'cors'
+import express from 'express'
+import helmet from 'helmet'
+import { createAuth } from './modules/auth/auth.js'
+import { authRouter } from './modules/auth/auth.routes.js'
+import { applicationRouter } from './modules/applications/application.routes.js'
+import { reviewRouter } from './modules/review/review.routes.js'
+import { ApiError, handleError } from './shared/errors.js'
 
-const frontendDist = fileURLToPath(new URL('../../frontend/dist/',import.meta.url))
+const frontendDist = fileURLToPath(new URL('../../frontend/dist/', import.meta.url))
+const customers = [
+  { id: 1, name: 'Acme Retail', status: 'In progress' },
+  { id: 2, name: 'Northstar Logistics', status: 'Completed' },
+]
 
-export function createApp({pool,jwtSecret,issuer='onboardiq',audience='onboardiq-users',analysisAdapter=createConfiguredAdapter()}={}) {
-  if (!pool) throw new Error('PostgreSQL pool is required')
-  if (!jwtSecret || jwtSecret.length < 32) throw new Error('JWT_SECRET must contain at least 32 characters')
+export function createApp({ config, accounts, workflow }) {
   const app = express()
   app.disable('x-powered-by')
-  app.use(express.json({limit:'32kb'}))
-  app.get(['/api/health','/api/v1/health'],async (_req,res,next) => {
-    try { await pool.query('SELECT 1'); res.json({status:'ok',analysisMode:analysisAdapter.mode || process.env.AI_MODE || 'mock'}) }
-    catch (error) { next(error) }
+  app.use((req, res, next) => {
+    req.requestId = randomUUID()
+    res.set('X-Request-Id', req.requestId)
+    next()
   })
-  app.use('/api/v1/auth',createAuthRouter({pool,jwtSecret,issuer,audience}))
-  app.use('/api/v1/applications',createApplicationRouter({pool,jwtSecret,issuer,audience,analysisAdapter}))
-  app.use('/api/v1/review',createReviewRouter({pool,jwtSecret,issuer,audience}))
-  app.use(express.static(frontendDist,{index:'index.html'}))
-  app.get(/^(?!\/api\/).*/,(_req,res,next) => {
-    res.sendFile(path.join(frontendDist,'index.html'),(error) => { if (error) next(error) })
-  })
-  app.use((req,_res,next) => next(new HttpError(404,'NOT_FOUND','Route not found.')))
-  app.use((error,_req,res,_next) => {
-    if (res.headersSent) return
-    if (error instanceof multer.MulterError) {
-      const tooLarge=error.code==='LIMIT_FILE_SIZE'
-      const tooMany=error.code==='LIMIT_FILE_COUNT'
-      return res.status(tooLarge?413:400).json({error:{code:tooLarge?'FILE_TOO_LARGE':'INVALID_UPLOAD',message:tooLarge?'TXT files are limited to 2 MiB.':tooMany?'Upload one TXT document.':'The multipart upload is invalid.',requestId:null}})
-    }
-    const status = Number(error.status) || 500
-    const payload = {error:{code:error.code || 'INTERNAL_ERROR',message:status >= 500 ? 'Something went wrong. Please retry.' : error.message,requestId:res.getHeader('X-Request-Id') || null}}
-    if (error.fields) payload.error.fields = error.fields
-    res.status(status).json(payload)
-  })
+  app.use(helmet())
+  if (config.CORS_ORIGIN?.length) {
+    app.use('/api', cors({ origin: config.CORS_ORIGIN, exposedHeaders: ['X-Request-Id'] }))
+  }
+
+  const api = express.Router()
+  api.use(express.json({ limit: '32kb' }))
+  const health = (_req, res) => res.json({ status: 'ok' })
+  api.get('/health', health)
+  const auth = createAuth(accounts, config)
+  api.use('/auth', authRouter(auth))
+  const protectedRoute = [auth.authenticate, (_req, res, next) => {
+    res.set('Cache-Control', 'no-store')
+    if (!workflow) throw new ApiError('WORKFLOW_UNAVAILABLE')
+    next()
+  }]
+  api.use('/applications', protectedRoute, applicationRouter(workflow))
+  api.use('/review', protectedRoute, reviewRouter(workflow))
+  app.use('/api/v1', api)
+
+  app.get('/api/health', health)
+  app.get('/api/customers', (_req, res) => res.json(customers))
+  app.use('/api', (_req, _res, next) => next(new ApiError('NOT_FOUND')))
+  app.use(express.static(frontendDist))
+  app.use(handleError)
   return app
 }

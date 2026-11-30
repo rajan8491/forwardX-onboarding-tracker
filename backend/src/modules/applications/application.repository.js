@@ -1,53 +1,127 @@
-import { withTransaction } from '../../shared/transaction.js'
+import { randomUUID } from 'node:crypto'
+import { readAuditEvents } from '../../../db/audit.repository.js'
+import { findLatestRun, listIssues } from '../analysis/analysis.repository.js'
+import { findDocument, documentMetadata } from '../documents/document.repository.js'
+import { listDecisions } from '../review/review.repository.js'
+import { WorkflowError } from './workflow-input.js'
 
-const CASE_SELECT = `SELECT a.id,a.customer_id,a.status,a.revision,a.version,a.full_name,
-  to_char(a.date_of_birth,'YYYY-MM-DD') AS date_of_birth,a.address,a.declared_snapshot,
-  a.extracted_fields,a.issues,a.requested_correction,a.analysis_mode,d.original_name,
-  d.page_text,d.sha256 FROM applications a LEFT JOIN documents d
-  ON d.application_id=a.id AND d.revision=a.revision`
+const columns = `id, customer_id, status, revision, version, full_name,
+  to_char(date_of_birth, 'YYYY-MM-DD') AS date_of_birth, address, created_at, updated_at`
 
-export function createApplicationRepository(pool) {
-  async function listOwned(customerId) {
-    const result = await pool.query(`${CASE_SELECT} WHERE a.customer_id=$1 ORDER BY a.created_at DESC`,[customerId])
-    return result.rows
+export function declaredData(row) {
+  return { fullName: row.full_name, dateOfBirth: row.date_of_birth, address: row.address }
+}
+
+export function applicationSummary(row) {
+  return {
+    id: row.id,
+    status: row.status,
+    revision: row.revision,
+    version: row.version,
+    ...declaredData(row),
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
   }
-  async function getOwned(applicationId,customerId) {
-    const result = await pool.query(`${CASE_SELECT} WHERE a.id=$1 AND a.customer_id=$2`,[applicationId,customerId])
-    return result.rows[0] || null
+}
+
+export async function insertApplication(db, customerId, declared) {
+  const { rows: [row] } = await db.query(`
+    INSERT INTO applications (id, customer_id, full_name, date_of_birth, address)
+    VALUES ($1, $2, $3, $4, $5) RETURNING ${columns}
+  `, [randomUUID(), customerId, declared.fullName, declared.dateOfBirth, declared.address])
+  return row
+}
+
+export async function lockApplication(db, id, customerId = null) {
+  const { rows: [row] } = await db.query(`
+    SELECT ${columns} FROM applications
+    WHERE id = $1 AND ($2::uuid IS NULL OR customer_id = $2)
+    FOR UPDATE
+  `, [id, customerId])
+  if (!row) throw new WorkflowError('APPLICATION_NOT_FOUND', 'Application not found')
+  return row
+}
+
+export async function listCustomerApplications(db, customerId, { limit, offset }) {
+  const { rows } = await db.query(`
+    SELECT ${columns} FROM applications WHERE customer_id = $1
+    ORDER BY updated_at DESC, id LIMIT $2 OFFSET $3
+  `, [customerId, limit, offset])
+  return rows.map(applicationSummary)
+}
+
+export async function updateApplication(db, current, { status, revision, declared }) {
+  const { rows: [row] } = await db.query(`
+    UPDATE applications
+    SET status = $1, revision = $2, version = version + 1,
+      full_name = $3, date_of_birth = $4, address = $5, updated_at = clock_timestamp()
+    WHERE id = $6 AND version = $7 AND revision = $8 AND status = $9
+    RETURNING ${columns}
+  `, [status, revision, declared.fullName, declared.dateOfBirth, declared.address,
+    current.id, current.version, current.revision, current.status])
+  if (!row) throw new WorkflowError('STALE_VERSION', 'The application changed. Reload it and try again.')
+  return row
+}
+
+export async function lockExpiredApplications(db, limit) {
+  const { rows } = await db.query(`
+    SELECT app.id, app.customer_id, app.status, app.revision, app.version, app.full_name,
+      to_char(app.date_of_birth, 'YYYY-MM-DD') AS date_of_birth, app.address, app.created_at, app.updated_at
+    FROM analysis_runs run JOIN applications app ON app.id = run.application_id AND app.revision = run.revision
+    WHERE app.status = 'ANALYZING' AND run.run_status = 'RUNNING' AND run.lease_expires_at <= clock_timestamp()
+    ORDER BY run.lease_expires_at, app.id LIMIT $1 FOR UPDATE OF app SKIP LOCKED
+  `, [limit])
+  return rows
+}
+
+export async function readCase(db, application, role) {
+  const reviewer = role === 'REVIEWER'
+  const { id, revision } = application
+  const document = await findDocument(db, id, revision)
+  const run = await findLatestRun(db, id, revision)
+  const issues = run ? await listIssues(db, run.id) : []
+  const open = issues.filter(issue => issue.resolution_status === 'OPEN')
+  const reviewDecisions = await listDecisions(db, id, reviewer)
+  const availableActions = []
+  if (['MANUAL_REVIEW', 'READY_FOR_REVIEW'].includes(application.status)) {
+    availableActions.push('REQUEST_CORRECTION', 'REJECT')
+    if (application.status === 'READY_FOR_REVIEW' && !open.some(issue => issue.blocking)) availableActions.push('APPROVE')
+    if (application.status === 'MANUAL_REVIEW' && open.length &&
+      open.every(issue => issue.issue_code === 'NAME_AMBIGUOUS' && issue.evidence?.source)) availableActions.push('RESOLVE_AMBIGUITY')
   }
-  async function saveCorrection({ applicationId,customerId,version,fields,document }) {
-    return withTransaction(pool,async (client) => {
-      const found = await client.query('SELECT * FROM applications WHERE id=$1 AND customer_id=$2 FOR UPDATE',[applicationId,customerId])
-      const current = found.rows[0]
-      if (!current) return { error:'NOT_FOUND' }
-      if (current.version !== version || !['CORRECTION_REQUIRED','MANUAL_REVIEW'].includes(current.status)) return { error:'CONFLICT' }
-      const revision = current.revision + 1
-      const declared = { fullName:fields.fullName,dateOfBirth:fields.dateOfBirth,address:fields.address }
-      await client.query(
-        `UPDATE applications SET full_name=$1,date_of_birth=$2,address=$3,declared_snapshot=$4::jsonb,
-          status='DRAFT',revision=$5,version=version+1,extracted_fields=NULL,issues='[]'::jsonb,
-          requested_correction=NULL,analysis_mode=NULL,updated_at=NOW() WHERE id=$6 AND version=$7`,
-        [declared.fullName,declared.dateOfBirth,declared.address,JSON.stringify(declared),revision,current.id,version],
-      )
-      if (document) {
-        await client.query(
-          `INSERT INTO documents(application_id,revision,media_type,original_name,sha256,page_text)
-           VALUES ($1,$2,'text/plain',$3,$4,$5::jsonb)`,[current.id,revision,document.originalName,document.sha256,JSON.stringify(document.pages)],
-        )
-      } else {
-        await client.query(
-          `INSERT INTO documents(application_id,revision,media_type,original_name,sha256,page_text)
-           SELECT application_id,$2,media_type,original_name,sha256,page_text FROM documents
-            WHERE application_id=$1 AND revision=$3`,[current.id,revision,current.revision],
-        )
+  return {
+    ...applicationSummary(application),
+    ...(reviewer ? { customerId: application.customer_id } : {}),
+    document: documentMetadata(document, reviewer),
+    ...(run ? { analysisMode: run.mode } : {}),
+    ...(reviewer ? {
+      availableActions, extractedFields: run?.extracted_fields ?? null, policyVersion: run?.policy_version ?? null,
+    } : {
+      canRetryAnalysis: application.status === 'MANUAL_REVIEW' && ['FAILED', 'EXPIRED'].includes(run?.run_status) &&
+        open.length > 0 && open.every(issue => ['AI_UNAVAILABLE', 'ANALYSIS_EXPIRED'].includes(issue.issue_code)) &&
+        !reviewDecisions.some(decision => decision.revision === revision),
+    }),
+    issues: issues.map((issue) => {
+      const evidence = issue.evidence ?? {}
+      return {
+        id: issue.id,
+        code: issue.issue_code,
+        field: issue.field,
+        blocking: issue.blocking,
+        resolutionStatus: issue.resolution_status,
+        declared: run.declared_snapshot[issue.field] ?? null,
+        extracted: run.extracted_fields?.[issue.field]?.value ?? null,
+        evidence: evidence.source ?? null,
+        action: evidence.action ?? null,
+        ...(reviewer ? {
+          verifiedEvidence: evidence.verified ?? null,
+          resolvedBy: issue.resolved_by,
+          resolutionReason: issue.resolution_reason,
+          resolvedAt: issue.resolved_at,
+        } : {}),
       }
-      await client.query(
-        `INSERT INTO audit_events(application_id,actor_id,action,revision,old_status,new_status,reason_code)
-         VALUES ($1,$2,'CUSTOMER_CORRECTED',$3,$4,'DRAFT','RESUBMISSION')`,[current.id,customerId,revision,current.status],
-      )
-      const saved = await client.query(`${CASE_SELECT} WHERE a.id=$1`,[current.id])
-      return saved.rows[0]
-    })
+    }),
+    timeline: (await readAuditEvents(db, id, reviewer)).map(event => ({ ...event, status: event.newStatus })),
+    reviewDecisions,
   }
-  return { listOwned,getOwned,saveCorrection }
 }

@@ -1,8 +1,8 @@
 # OnboardIQ architecture
 
-OnboardIQ is a JavaScript modular monolith for resolving missing, conflicting and ambiguous customer onboarding details. One Node.js process hosts Express and can serve the built React app on the same origin. Vite serves the frontend during development. PostgreSQL holds application state, parsed evidence and review history. Gemini extracts fields from synthetic documents. Local rules evaluate the evidence, and an authorized reviewer records any final simulated decision.
+OnboardIQ is a JavaScript modular monolith for resolving missing, conflicting and ambiguous customer onboarding details. One Node.js process hosts Express and can serve the built React app on the same origin. Vite serves the frontend during development. PostgreSQL holds application state, parsed evidence and review history. OpenAI extracts fields from synthetic documents. Local rules evaluate the evidence, and an authorized reviewer records any final simulated decision.
 
-This build guide uses the [Stage 2 design](docs/02-design.md) and the current assignments in [todo.md](todo.md). The four-hour build delivers the customer and reviewer journeys using UTF-8 TXT first. Text-layer PDF is a follow-on once the core journey passes.
+This build guide uses the [Stage 2 design](docs/02-design.md) and the current assignments in [TODO.md](TODO.md). The four-hour build delivers the customer and reviewer journeys using UTF-8 TXT first. Text-layer PDF is a follow-on once the core journey passes.
 
 ## Technology stack
 
@@ -12,12 +12,12 @@ This build guide uses the [Stage 2 design](docs/02-design.md) and the current as
 | API | Node.js LTS, Express, Zod | REST routing, strict DTO validation, centralized errors and domain services. |
 | Auth and request controls | bcrypt, jsonwebtoken, Helmet, CORS, express-rate-limit | Seeded accounts, short-lived JWTs, security headers, an origin allowlist when split across origins, and throttling. |
 | Document intake | Multer, Node.js UTF-8 parser, optional `pdfjs-dist` | Authenticated single-file upload, bounded numbered text pages and optional text-layer PDF parsing. |
-| AI | LangChain.js Gemini integration, Zod, deterministic fixture adapter | Versioned prompts, structured extraction, local schema validation and explicitly labelled mock mode. |
+| AI | LangChain.js OpenAI integration, Zod, deterministic fixture adapter | Versioned prompts, structured extraction, local schema validation and explicitly labelled mock mode. |
 | Workflow and policy | JavaScript services | Explicit state transitions, conservative comparison, correction guidance and review policy. |
 | Storage | PostgreSQL, `pg`, versioned SQL migrations | Parameterized repositories, transactions, relational constraints and JSONB for variable evidence. |
 | Tests | Vitest, Supertest and synthetic fixtures | Rule and API tests, browser smoke checks and a separate live-model evaluation. |
 
-Use a gitignored `.env` and a checked-in `.env.example` with placeholders. Configure `DATABASE_URL`, `JWT_SECRET`, `JWT_ISSUER`, `JWT_AUDIENCE`, `AI_MODE`, `GEMINI_MODEL`, `GOOGLE_API_KEY`, `PORT` and, when needed, `CORS_ORIGIN`. Live mode requires model credentials. Mock mode runs against labelled fixtures and is visible in the UI. Run a structured-output smoke test before selecting the live model for the demo.
+Use a gitignored `.env` and a checked-in `.env.example` with placeholders. Configure `DATABASE_URL`, `JWT_SECRET`, `JWT_ISSUER`, `JWT_AUDIENCE`, `AI_MODE`, `OPENAI_MODEL`, `OPENAI_API_KEY`, `PORT` and, when needed, `CORS_ORIGIN`. Live mode requires model credentials. Mock mode runs against labelled fixtures and is visible in the UI. Run a structured-output smoke test before selecting the live model for the demo.
 
 ## Folder structure
 
@@ -52,7 +52,7 @@ onboardiq/
     │       ├── analysis/
     │       │   ├── analysis.service.js
     │       │   ├── analysis.repository.js
-    │       │   ├── adapters/         # Gemini and fixture providers
+    │       │   ├── adapters/         # OpenAI and fixture providers
     │       │   ├── prompts/
     │       │   └── extraction.schema.js
     │       ├── validation/          # Evidence checks, normalization and policy
@@ -158,6 +158,6 @@ Primary keys are server-generated UUIDs. Foreign-key columns are UUIDs, timestam
 
 **Revisions.** A form-only edit copies the current parsed document to the next revision in the same transaction when a document exists. A replacement writes the newly parsed evidence to that revision. The latest case queries only evidence and analysis for the current revision. Older runs and their declared snapshots remain available for history.
 
-**Transactions.** Lock the application row first and check actor, state and expected version. Write the application change and its audit event in one transaction. For analysis, commit the run claim and lease before calling Gemini. In a second transaction, finalize only if the run ID, revision, version and unexpired lease still match. Recover expired runs to manual review and discard late results. A review decision, any eligible issue resolutions and its audit entry commit together.
+**Transactions.** Lock the application row first and check actor, state and expected version. Write the application change and its audit event in one transaction. For analysis, commit the run claim and lease before calling OpenAI. In a second transaction, finalize only if the run ID, revision, version and unexpired lease still match. Recover expired runs to manual review and discard late results. A review decision, any eligible issue resolutions and its audit entry commit together.
 
 **Data boundary.** Use synthetic inputs throughout. The database stores parsed text and evidence. Logs and API errors omit tokens, secrets, document contents and raw provider payloads. Responses project permitted fields for each role.

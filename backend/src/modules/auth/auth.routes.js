@@ -1,42 +1,33 @@
 import { Router } from 'express'
-import multer from 'multer'
-import { createAuthService } from './auth.service.js'
-import { validateRegistration } from './auth.validation.js'
-import { parseTxtUpload,MAX_UPLOAD_BYTES } from '../documents/text-parser.js'
-import { authenticate } from '../../shared/authenticate.js'
-import { HttpError } from '../../shared/http-error.js'
+import { ipKeyGenerator, rateLimit } from 'express-rate-limit'
+import { z } from 'zod'
+import { ApiError } from '../../shared/errors.js'
 
-const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_UPLOAD_BYTES, files: 1, fields: 8 } })
+const credentials = z.strictObject({
+  email: z.string().trim().toLowerCase().max(254).pipe(z.email()),
+  password: z.string().min(1).refine(value => Buffer.byteLength(value, 'utf8') <= 72),
+})
 
-export function createAuthRouter({ pool,jwtSecret,issuer,audience }) {
+export function authRouter(auth) {
   const router = Router()
-  const service = createAuthService({ pool,jwtSecret,issuer,audience })
-  router.post('/register', upload.single('file'), async (req,res,next) => {
-    try {
-      const { errors,value } = validateRegistration(req.body || {})
-      let document
-      try { document = parseTxtUpload(req.file) } catch (error) {
-        if (error.status === 415) throw error
-        if (error.fields) errors.file = error.fields.file
-        else throw error
-      }
-      if (Object.keys(errors).length) throw new HttpError(400,'VALIDATION_ERROR','Check the highlighted fields.',errors)
-      try {
-        const result = await service.register({ body:value,document })
-        return res.status(201).json(result)
-      } catch (error) {
-        if (error.code === '23505' && error.constraint === 'users_username_lower_unique') {
-          throw new HttpError(409,'DUPLICATE_USERNAME','That username is already in use.',{ username:'Choose another username.' })
-        }
-        throw error
-      }
-    } catch (error) { next(error) }
+  router.use((_req, res, next) => {
+    res.set('Cache-Control', 'no-store')
+    next()
   })
-  router.post('/login', async (req,res,next) => {
-    try { res.json(await service.login(req.body || {})) } catch (error) { next(error) }
+  const loginLimit = rateLimit({
+    windowMs: 60_000, limit: 5, standardHeaders: 'draft-8', legacyHeaders: false,
+    keyGenerator: req => JSON.stringify([ipKeyGenerator(req.ip), req.credentials.email]),
+    handler: (_req, _res, next) => next(new ApiError('RATE_LIMITED')),
   })
-  router.get('/me',authenticate({ pool,jwtSecret,issuer,audience }), (req,res) => {
-    res.json({ user:{ id:req.user.id,username:req.user.username,email:req.user.email,role:req.user.role } })
+  router.post('/login', (req, _res, next) => {
+    if (!req.is('application/json')) throw new ApiError('UNSUPPORTED_MEDIA_TYPE')
+    const result = credentials.safeParse(req.body)
+    if (!result.success) throw new ApiError('INVALID_INPUT')
+    req.credentials = result.data
+    next()
+  }, loginLimit, async (req, res) => {
+    res.json(await auth.login(req.credentials))
   })
+  router.get('/me', auth.authenticate, (req, res) => res.json({ user: req.actor }))
   return router
 }
