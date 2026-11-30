@@ -127,7 +127,7 @@ describe.skipIf(!testUrl)('PostgreSQL onboarding workflow', () => {
   })
 
   it('applies versioned migrations on an empty schema and records each migration once', async () => {
-    expect(applied).toEqual(['001_onboarding.sql', '002_workflow_indexes.sql'])
+    expect(applied).toEqual(['001_onboarding.sql', '002_workflow_indexes.sql', '003_employer_review.sql'])
     expect(await migrate(pool)).toEqual([])
     const { rows } = await pool.query(`
       SELECT tablename FROM pg_tables WHERE schemaname = current_schema() ORDER BY tablename

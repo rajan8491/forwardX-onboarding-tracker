@@ -5,26 +5,15 @@ import { CaseState, Message } from '../../shared/ui'
 import { useApplication } from '../../shared/useApplication'
 import { DECISION_LABELS, FIELD_LABELS, label, openIssue } from '../../shared/workflow'
 
-function decisionOptions(application, candidates) {
-  const open = (application.issues ?? []).filter(openIssue)
-  const actions = []
-
-  if (['MANUAL_REVIEW', 'READY_FOR_REVIEW'].includes(application.status)) actions.push('REQUEST_CORRECTION')
-  if (application.status === 'MANUAL_REVIEW' && candidates.length > 0) actions.push('RESOLVE_AMBIGUITY')
-  if (application.status === 'READY_FOR_REVIEW' && !open.some((issue) => issue.blocking)) actions.push('APPROVE')
-  if (['MANUAL_REVIEW', 'READY_FOR_REVIEW'].includes(application.status)) actions.push('REJECT')
-
-  const availableActions = application.availableActions
-  return Array.isArray(availableActions) ? actions.filter((action) => availableActions.includes(action)) : actions
-}
-
 function ReviewDecision({ application, onDecision, disabled }) {
   const [action, setAction] = useState('')
   const [error, setError] = useState('')
   const candidates = (application.issues ?? []).filter((issue) => issue.id && openIssue(issue) &&
     (issue.code === 'NAME_AMBIGUOUS' || issue.action === 'RESOLVE_AMBIGUITY') &&
     !['DOB_CONFLICT', 'ADDRESS_CONFLICT', 'MISSING_FIELD'].includes(issue.code))
-  const actions = decisionOptions(application, candidates)
+  const available = application.availableActions ?? []
+  const actions = ['APPROVE', 'REJECT', 'MARK_UNDER_REVIEW', 'REQUEST_CORRECTION', 'RESOLVE_AMBIGUITY']
+    .filter((option) => available.includes(option) && (option !== 'RESOLVE_AMBIGUITY' || candidates.length > 0))
 
   function submit(event) {
     event.preventDefault()
@@ -56,7 +45,7 @@ function ReviewDecision({ application, onDecision, disabled }) {
 
   return (
     <section className="panel stack" aria-labelledby="review-decision-title">
-      <h2 id="review-decision-title">Record a simulated decision</h2>
+      <h2 id="review-decision-title">Employer review</h2>
       {actions.length === 0 ? <p className="muted">There are no review actions available for this revision.</p> : (
         <form className="stack" onSubmit={submit}>
           {error && <Message error>{error}</Message>}
@@ -84,7 +73,7 @@ function ReviewDecision({ application, onDecision, disabled }) {
             )}
             <div className="field">
               <label htmlFor="decision-reason">Reason</label>
-              <textarea id="decision-reason" name="reason" rows={3} required />
+              <textarea id="decision-reason" name="reason" rows={3} maxLength={1000} required />
             </div>
             <button className="button button-primary align-start" type="submit" disabled={!actions.includes(action)}>Record decision</button>
           </fieldset>

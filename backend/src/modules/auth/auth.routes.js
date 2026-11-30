@@ -32,14 +32,16 @@ export function authRouter(auth) {
     windowMs: 60_000, limit: 5, standardHeaders: 'draft-8', legacyHeaders: false,
     handler: (_req, _res, next) => next(new ApiError('RATE_LIMITED')),
   })
-  router.post('/register', signupLimit, async (req, res) => {
+  const signup = register => async (req, res) => {
     if (!req.is('application/json')) throw new ApiError('UNSUPPORTED_MEDIA_TYPE')
     const result = credentials.safeParse(req.body)
     if (!result.success || Array.from(result.data.password).length < 10) {
       throw new ApiError('INVALID_SIGNUP')
     }
-    res.status(201).json(await auth.register(result.data))
-  })
+    res.status(201).json(await register(result.data))
+  }
+  router.post('/register', signupLimit, signup(auth.register))
+  router.post('/register/employer', signupLimit, signup(auth.registerEmployer))
   router.get('/me', auth.authenticate, (req, res) => res.json({ user: req.actor }))
   return router
 }

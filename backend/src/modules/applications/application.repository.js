@@ -83,10 +83,12 @@ export async function readCase(db, application, role) {
   const open = issues.filter(issue => issue.resolution_status === 'OPEN')
   const reviewDecisions = await listDecisions(db, id, reviewer)
   const availableActions = []
-  if (['MANUAL_REVIEW', 'READY_FOR_REVIEW'].includes(application.status)) {
+  if (['MANUAL_REVIEW', 'READY_FOR_REVIEW', 'UNDER_REVIEW'].includes(application.status)) {
     availableActions.push('REQUEST_CORRECTION', 'REJECT')
-    if (application.status === 'READY_FOR_REVIEW' && !open.some(issue => issue.blocking)) availableActions.push('APPROVE')
-    if (application.status === 'MANUAL_REVIEW' && open.length &&
+    if (application.status !== 'UNDER_REVIEW') availableActions.push('MARK_UNDER_REVIEW')
+    if (['READY_FOR_REVIEW', 'UNDER_REVIEW'].includes(application.status) &&
+      run?.run_status === 'COMPLETED' && !open.some(issue => issue.blocking)) availableActions.push('APPROVE')
+    if (['MANUAL_REVIEW', 'UNDER_REVIEW'].includes(application.status) && open.length &&
       open.every(issue => issue.issue_code === 'NAME_AMBIGUOUS' && issue.evidence?.source)) availableActions.push('RESOLVE_AMBIGUITY')
   }
   return {

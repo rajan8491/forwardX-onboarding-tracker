@@ -14,9 +14,10 @@ const decisionActions = {
   REQUEST_CORRECTION: 'CORRECTION_REQUESTED',
   RESOLVE_AMBIGUITY: 'AMBIGUITY_RESOLVED',
   APPROVE: 'APPLICATION_APPROVED',
+  MARK_UNDER_REVIEW: 'REVIEW_STARTED',
   REJECT: 'APPLICATION_REJECTED',
 }
-const queueStatuses = ['MANUAL_REVIEW', 'READY_FOR_REVIEW', 'CORRECTION_REQUIRED', 'APPROVED', 'REJECTED']
+const queueStatuses = ['MANUAL_REVIEW', 'READY_FOR_REVIEW', 'UNDER_REVIEW', 'CORRECTION_REQUIRED', 'APPROVED', 'REJECTED']
 const queueInput = z.strictObject({ ...pagination, status: z.enum(queueStatuses).optional() })
 const decisionFields = {
   version: versionSchema,
@@ -34,7 +35,7 @@ const independentReference = z.strictObject({
 const references = item => z.array(item).min(1).max(30)
   .refine(items => new Set(items.map(ref => ref.issueId)).size === items.length)
 const decisionInput = z.union([
-  z.strictObject({ ...decisionFields, action: z.enum(['APPROVE', 'REJECT', 'REQUEST_CORRECTION']) }),
+  z.strictObject({ ...decisionFields, action: z.enum(['APPROVE', 'REJECT', 'REQUEST_CORRECTION', 'MARK_UNDER_REVIEW']) }),
   z.strictObject({
     ...decisionFields,
     action: z.literal('RESOLVE_AMBIGUITY'),
@@ -94,7 +95,7 @@ export function createReviewService({ pool }) {
       await assertActiveActor(pool, actor)
       await recoverExpiredAnalyses(pool)
       const rows = await listReviewQueue(pool, {
-        ...page, statuses: status ? [status] : ['MANUAL_REVIEW', 'READY_FOR_REVIEW'],
+        ...page, statuses: status ? [status] : ['MANUAL_REVIEW', 'READY_FOR_REVIEW', 'UNDER_REVIEW'],
       })
       return { ...page, items: rows.map((row) => ({ ...applicationSummary(row), customerId: row.customer_id })) }
     },

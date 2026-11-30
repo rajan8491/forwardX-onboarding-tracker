@@ -10,15 +10,17 @@ export const STATUS_LABELS = {
   CORRECTION_REQUIRED: 'Correction required',
   MANUAL_REVIEW: 'Manual review',
   READY_FOR_REVIEW: 'Ready for review',
+  UNDER_REVIEW: 'Under review',
   APPROVED: 'Approved',
-  REJECTED: 'Rejected',
+  REJECTED: 'Discarded',
 }
 
 export const DECISION_LABELS = {
   REQUEST_CORRECTION: 'Request correction',
   RESOLVE_AMBIGUITY: 'Resolve ambiguity',
   APPROVE: 'Approve',
-  REJECT: 'Reject',
+  MARK_UNDER_REVIEW: 'Mark under review',
+  REJECT: 'Discard',
 }
 
 const ISSUE_MESSAGES = {

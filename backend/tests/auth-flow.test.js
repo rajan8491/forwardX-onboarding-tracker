@@ -15,9 +15,9 @@ let accounts, app
 beforeEach(() => {
   const users = new Map()
   accounts = {
-    createCustomer: vi.fn(async (email, passwordHash) => {
+    createAccount: vi.fn(async (email, passwordHash, role) => {
       if (users.has(email)) return undefined
-      const account = { id: randomUUID(), email, password_hash: passwordHash, role: 'CUSTOMER', active: true }
+      const account = { id: randomUUID(), email, password_hash: passwordHash, role, active: true }
       users.set(email, account)
       return account
     }),
@@ -54,5 +54,14 @@ it.each([
   { role: 'REVIEWER' },
 ])('rejects invalid registration before writing an account (%j)', async fields => {
   await register({ ...credentials, ...fields }).expect(400)
-  expect(accounts.createCustomer).not.toHaveBeenCalled()
+  expect(accounts.createAccount).not.toHaveBeenCalled()
+})
+
+it('creates an employer account using email and password', async () => {
+  const employerSignup = () => request(app).post('/api/v1/auth/register/employer').send(credentials)
+  const signup = await employerSignup().expect(201)
+  expect(signup.body.user.role).toBe('REVIEWER')
+  const me = await request(app).get('/api/v1/auth/me').auth(signup.body.accessToken, { type: 'bearer' }).expect(200)
+  expect(me.body.user).toEqual(signup.body.user)
+  await employerSignup().expect(409)
 })

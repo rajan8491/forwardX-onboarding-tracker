@@ -1,12 +1,12 @@
 export function createAccounts(pool) {
   return {
-    async createCustomer(email, passwordHash) {
+    async createAccount(email, passwordHash, role) {
       const result = await pool.query(
         `INSERT INTO users (email, password_hash, role)
-         VALUES ($1, $2, 'CUSTOMER')
+         VALUES ($1, $2, $3)
          ON CONFLICT (email) DO NOTHING
          RETURNING id, email, role`,
-        [email, passwordHash],
+        [email, passwordHash, role],
       )
       return result.rows[0]
     },

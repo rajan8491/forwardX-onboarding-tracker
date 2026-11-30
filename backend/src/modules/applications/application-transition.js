@@ -3,7 +3,7 @@ import { declaredData, updateApplication } from './application.repository.js'
 import { WorkflowError } from './workflow-input.js'
 
 const draftSources = ['DRAFT', 'CORRECTION_REQUIRED']
-const reviewSources = ['MANUAL_REVIEW', 'READY_FOR_REVIEW']
+const reviewSources = ['MANUAL_REVIEW', 'READY_FOR_REVIEW', 'UNDER_REVIEW']
 const transitions = {
   APPLICATION_UPDATED: { from: draftSources, to: ['DRAFT'], newRevision: true },
   DOCUMENT_UPLOADED: { from: draftSources, to: ['DRAFT'], newRevision: true },
@@ -15,8 +15,9 @@ const transitions = {
   ANALYSIS_FAILED: { from: ['ANALYZING'], to: ['MANUAL_REVIEW'] },
   ANALYSIS_EXPIRED: { from: ['ANALYZING'], to: ['MANUAL_REVIEW'] },
   CORRECTION_REQUESTED: { from: reviewSources, to: ['CORRECTION_REQUIRED'] },
-  AMBIGUITY_RESOLVED: { from: ['MANUAL_REVIEW'], to: ['READY_FOR_REVIEW'] },
-  APPLICATION_APPROVED: { from: ['READY_FOR_REVIEW'], to: ['APPROVED'] },
+  REVIEW_STARTED: { from: ['MANUAL_REVIEW', 'READY_FOR_REVIEW'], to: ['UNDER_REVIEW'] },
+  AMBIGUITY_RESOLVED: { from: ['MANUAL_REVIEW', 'UNDER_REVIEW'], to: ['READY_FOR_REVIEW'] },
+  APPLICATION_APPROVED: { from: ['READY_FOR_REVIEW', 'UNDER_REVIEW'], to: ['APPROVED'] },
   APPLICATION_REJECTED: { from: reviewSources, to: ['REJECTED'] },
 }
 

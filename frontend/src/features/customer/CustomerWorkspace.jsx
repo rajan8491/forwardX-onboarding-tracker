@@ -100,7 +100,7 @@ function CustomerCase({ api, id, onBack }) {
   const canRetry = application?.status === 'MANUAL_REVIEW' && !reviewed && retryable
 
   function analyze() {
-    return mutate((version) => api.analyzeApplication(id, version), 'Analysis status updated.')
+    return mutate((version) => api.analyzeApplication(id, version), 'Analysis complete. Check your application status.')
   }
 
   return (
@@ -134,6 +134,18 @@ function CustomerCase({ api, id, onBack }) {
             )}
           </div>
           <div className="stack">
+            {['READY_FOR_REVIEW', 'MANUAL_REVIEW', 'UNDER_REVIEW', 'APPROVED', 'REJECTED'].includes(application.status) && (
+              <section className="panel stack" aria-labelledby="employer-review-status">
+                <h2 id="employer-review-status">Employer review</h2>
+                <p>{{
+                  READY_FOR_REVIEW: 'Your application is in the employer review queue.',
+                  MANUAL_REVIEW: 'Your application is waiting for an employer to review the evidence.',
+                  UNDER_REVIEW: 'An employer reviewer has marked your application as under review.',
+                  APPROVED: 'The employer approved your application.',
+                  REJECTED: 'The employer discarded your application and closed this case.',
+                }[application.status]}</p>
+              </section>
+            )}
             <Evidence application={application} />
             <Timeline timeline={application.timeline} decisions={application.reviewDecisions} />
           </div>

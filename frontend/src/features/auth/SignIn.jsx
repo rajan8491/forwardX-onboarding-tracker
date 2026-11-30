@@ -1,10 +1,11 @@
 import { useRef, useState } from 'react'
 import { Message, PageTitle } from '../../shared/ui'
 
-export default function SignIn({ api, onSignIn, onShowSignup, sessionExpired }) {
+export default function SignIn({ api, onSignIn, onShowSignup, sessionExpired, role, onBack }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
   const signingIn = useRef(false)
+  const employer = role === 'REVIEWER'
 
   async function submit(event) {
     event.preventDefault()
@@ -23,6 +24,9 @@ export default function SignIn({ api, onSignIn, onShowSignup, sessionExpired }) 
           !['CUSTOMER', 'REVIEWER'].includes(session.user.role)) {
         throw new Error('This account could not open an onboarding workspace.')
       }
+      if (session.user.role !== role) {
+        throw new Error(employer ? 'Sign in with an employer reviewer account.' : 'Sign in with a customer account.')
+      }
       onSignIn(session)
     } catch (failure) {
       setError(failure)
@@ -35,7 +39,8 @@ export default function SignIn({ api, onSignIn, onShowSignup, sessionExpired }) 
   return (
     <section className="panel sign-in stack" aria-labelledby="sign-in-title">
       <div className="stack compact" id="sign-in-title">
-        <PageTitle>Sign in to OnboardIQ</PageTitle>
+        <PageTitle>{employer ? 'Employer sign-in' : 'Customer sign-in'}</PageTitle>
+        {employer && <p className="muted">Sign in with your reviewer account to review submitted applications.</p>}
       </div>
       {sessionExpired && <Message error>Your session expired. Sign in again to continue.</Message>}
       {error && <Message error requestId={error.requestId}>{error.message}</Message>}
@@ -50,7 +55,8 @@ export default function SignIn({ api, onSignIn, onShowSignup, sessionExpired }) 
         </div>
         <button type="submit" className="button button-primary" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
       </form>
-      <button type="button" className="button button-secondary" disabled={busy} onClick={onShowSignup}>Create an account</button>
+      {onShowSignup && <button type="button" className="button button-secondary" disabled={busy} onClick={onShowSignup}>{employer ? 'Create an employer account' : 'Create a customer account'}</button>}
+      <button type="button" className="button button-secondary" disabled={busy} onClick={onBack}>Back to role selection</button>
     </section>
   )
 }

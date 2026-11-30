@@ -24,13 +24,16 @@ export function createAuth(accounts, config) {
     return { accessToken, user: publicUser(account) }
   }
 
+  async function registerAccount({ email, password }, role) {
+    const directory = requireAccounts()
+    const account = await directory.createAccount(email, await bcrypt.hash(password, 12), role)
+    if (!account) throw new ApiError('DUPLICATE_EMAIL')
+    return session(account)
+  }
+
   return {
-    async register({ email, password }) {
-      const directory = requireAccounts()
-      const account = await directory.createCustomer(email, await bcrypt.hash(password, 12))
-      if (!account) throw new ApiError('DUPLICATE_EMAIL')
-      return session(account)
-    },
+    register: credentials => registerAccount(credentials, 'CUSTOMER'),
+    registerEmployer: credentials => registerAccount(credentials, 'REVIEWER'),
     async login({ email, password }) {
       const account = await requireAccounts().findByEmail(email)
       const matches = await bcrypt.compare(password, account?.password_hash ?? unusedHash)

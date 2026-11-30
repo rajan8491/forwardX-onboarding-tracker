@@ -3,7 +3,7 @@ import { declaredFields, formatTimestamp, STATUS_LABELS } from './workflow'
 import { Message, PageTitle, StatusBadge } from './ui'
 
 const PAGE_SIZE = 10
-const REVIEW_STATUSES = ['READY_FOR_REVIEW', 'MANUAL_REVIEW', 'CORRECTION_REQUIRED', 'APPROVED', 'REJECTED']
+const REVIEW_STATUSES = ['READY_FOR_REVIEW', 'UNDER_REVIEW', 'MANUAL_REVIEW', 'CORRECTION_REQUIRED', 'APPROVED', 'REJECTED']
 
 export default function ApplicationList({ list, reviewer = false, onOpen, onNew }) {
   const [status, setStatus] = useState('')
@@ -36,7 +36,7 @@ export default function ApplicationList({ list, reviewer = false, onOpen, onNew 
   return (
     <div className="stack page-stack">
       <div className="page-heading">
-        <PageTitle>{reviewer ? 'Review queue' : 'Your applications'}</PageTitle>
+        <PageTitle>{reviewer ? 'Employer review queue' : 'Your applications'}</PageTitle>
         {onNew && <button className="button button-primary" onClick={onNew}>New application</button>}
       </div>
       <section className="panel stack" aria-label={reviewer ? 'Review applications' : 'Saved applications'} aria-busy={!current}>
@@ -44,7 +44,7 @@ export default function ApplicationList({ list, reviewer = false, onOpen, onNew 
           <div className="filter field">
             <label htmlFor="review-status">Filter by status</label>
             <select id="review-status" value={status} onChange={(event) => { setStatus(event.target.value); setOffset(0) }}>
-              <option value="">All review statuses</option>
+              <option value="">Active review cases</option>
               {REVIEW_STATUSES.map((value) => <option key={value} value={value}>{STATUS_LABELS[value]}</option>)}
             </select>
           </div>

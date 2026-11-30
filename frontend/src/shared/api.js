@@ -52,6 +52,7 @@ export function createApi(accessToken, onUnauthorized) {
   }
 
   return {
+    registerEmployer: (body) => request('/auth/register/employer', { method: 'POST', body }),
     register: (body) => request('/auth/register', { method: 'POST', body }),
     login: (body) => request('/auth/login', { method: 'POST', body }),
     listApplications: (options) => list('/applications', options),

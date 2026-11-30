@@ -1,10 +1,11 @@
 import { useRef, useState } from 'react'
 import { Message, PageTitle } from '../../shared/ui'
 
-export default function SignUp({ api, onSignUp, onShowSignIn }) {
+export default function SignUp({ api, onSignUp, onShowSignIn, role }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
   const submitting = useRef(false)
+  const employer = role === 'REVIEWER'
 
   async function submit(event) {
     event.preventDefault()
@@ -25,9 +26,12 @@ export default function SignUp({ api, onSignUp, onShowSignIn }) {
     setBusy(true)
     setError(null)
     try {
-      const session = await api.register({ email: fields.get('email').trim(), password })
+      const credentials = { email: fields.get('email').trim(), password }
+      const session = employer
+        ? await api.registerEmployer(credentials)
+        : await api.register(credentials)
       if (typeof session.accessToken !== 'string' || !session.accessToken ||
-          !session.user?.email || session.user.role !== 'CUSTOMER') {
+          !session.user?.email || session.user.role !== role) {
         throw new Error('This account could not open an onboarding workspace.')
       }
       onSignUp(session)
@@ -41,7 +45,7 @@ export default function SignUp({ api, onSignUp, onShowSignIn }) {
 
   return (
     <section className="panel sign-in stack" aria-labelledby="sign-up-title">
-      <div id="sign-up-title"><PageTitle>Create your OnboardIQ account</PageTitle></div>
+      <div id="sign-up-title"><PageTitle>{employer ? 'Create an employer account' : 'Create a customer account'}</PageTitle></div>
       {error && <Message error requestId={error.requestId}>{error.message}</Message>}
       <form className="stack" onSubmit={submit}>
         <div className="field">

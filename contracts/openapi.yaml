@@ -214,7 +214,7 @@ paths:
       tags: [Review]
       operationId: recordDecision
       summary: Record a simulated reviewer decision
-      description: Reviewer only. Supply the latest version and a reason. Resolving ambiguity requires independently verified evidence for each affected issue. Approval requires READY_FOR_REVIEW and cleared blockers on the latest revision. Material conflicts require customer correction and reanalysis.
+      description: Reviewer only. Supply the latest version and a reason. Resolving ambiguity requires independently verified evidence for each affected issue. Approval requires READY_FOR_REVIEW or UNDER_REVIEW, a completed analysis, and cleared blockers on the latest revision. MARK_UNDER_REVIEW keeps the case in the active queue. Material conflicts require customer correction and reanalysis.
       parameters:
         - { $ref: '#/components/parameters/ApplicationId' }
       requestBody:
@@ -262,7 +262,7 @@ components:
     Status:
       name: status
       in: query
-      schema: { type: string, enum: [MANUAL_REVIEW, READY_FOR_REVIEW, CORRECTION_REQUIRED, APPROVED, REJECTED] }
+      schema: { type: string, enum: [MANUAL_REVIEW, READY_FOR_REVIEW, UNDER_REVIEW, CORRECTION_REQUIRED, APPROVED, REJECTED] }
   responses:
     Healthy:
       description: Express is serving requests.
@@ -453,7 +453,7 @@ components:
       minimum: 1
     Status:
       type: string
-      enum: [DRAFT, ANALYZING, CORRECTION_REQUIRED, MANUAL_REVIEW, READY_FOR_REVIEW, APPROVED, REJECTED]
+      enum: [DRAFT, ANALYZING, CORRECTION_REQUIRED, MANUAL_REVIEW, READY_FOR_REVIEW, UNDER_REVIEW, APPROVED, REJECTED]
     VersionCommand:
       type: object
       additionalProperties: false
@@ -526,7 +526,7 @@ components:
             extractedFields: { type: object, nullable: true, description: Source-checked fields for the reviewer. }
             availableActions:
               type: array
-              items: { type: string, enum: [REQUEST_CORRECTION, RESOLVE_AMBIGUITY, APPROVE, REJECT] }
+              items: { type: string, enum: [REQUEST_CORRECTION, RESOLVE_AMBIGUITY, APPROVE, REJECT, MARK_UNDER_REVIEW] }
             reviewDecisions:
               type: array
               items:
@@ -590,7 +590,7 @@ components:
           required: [version, action, reason]
           properties:
             version: { $ref: '#/components/schemas/PositiveInteger' }
-            action: { type: string, enum: [REQUEST_CORRECTION, APPROVE, REJECT] }
+            action: { type: string, enum: [REQUEST_CORRECTION, APPROVE, REJECT, MARK_UNDER_REVIEW] }
             reason: { type: string, pattern: '\S' }
         - type: object
           additionalProperties: false
