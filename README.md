@@ -1,3 +1,4 @@
+<img width="1728" height="969" alt="Screenshot 2026-11-30 at 8 24 35 PM" src="https://github.com/user-attachments/assets/d28d3b31-4d9d-4d4c-857a-28a2e645af3d" />
 # OnboardIQ
 
 OnboardIQ is a synthetic customer-onboarding demo. Customers register with an email address, attach a supporting UTF-8 TXT or PDF document, track their application, correct requested details, and see the final employee decision. Uploads can be up to 2 MiB, and PDFs can have up to five pages. PDFs without selectable text go to manual review. The backend uses PostgreSQL, Express, bcrypt password hashes, short-lived JWTs, and parameterized SQL. The browser keeps its token and passwords in memory.
