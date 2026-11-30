@@ -44,8 +44,6 @@ export function createOpenAIAdapter({
   modelFactory = makeLangChainModel,
 } = {}) {
   return Object.freeze({
-    mode: 'live',
-    modelId,
     async extract(documentText, schema = extractionJsonSchema) {
       const pages = parseDocumentPages(documentText)
       if (!process.env.OPENAI_API_KEY) throw new ProviderUnavailableError()
