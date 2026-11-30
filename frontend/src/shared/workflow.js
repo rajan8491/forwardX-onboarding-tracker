@@ -25,6 +25,8 @@ const ISSUE_MESSAGES = {
   MISSING_FIELD: 'Fill in the missing detail or provide a document that includes it.',
   DOB_CONFLICT: 'Check the date of birth against the document and correct the entry or replace the document.',
   NAME_AMBIGUOUS: 'The name on the document needs clarification.',
+  NAME_CONFLICT: 'Check the full name against the document and correct the entry or replace the document.',
+  ANALYSIS_EXPIRED: 'The analysis expired. Retry the checks when the retry option is available.',
   ADDRESS_CONFLICT: 'Check the address against the document and correct the entry or replace the document.',
   EXTRACTION_UNCERTAIN: 'The document evidence needs a closer review.',
   UNREADABLE_DOCUMENT: 'The document could not be read. A reviewer can request a readable copy.',

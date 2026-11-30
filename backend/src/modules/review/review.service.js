@@ -27,13 +27,23 @@ const reference = z.strictObject({
   page: z.number().int().positive(),
   quote: z.string().min(1).max(2000).refine((quote) => Boolean(quote.trim()) && isDatabaseText(quote)),
 })
-const decisionInput = z.discriminatedUnion('action', [
+const independentReference = z.strictObject({
+  issueId: uuid,
+  sourceRef: z.string().trim().min(1).max(1000).refine(isDatabaseText),
+})
+const references = item => z.array(item).min(1).max(30)
+  .refine(items => new Set(items.map(ref => ref.issueId)).size === items.length)
+const decisionInput = z.union([
   z.strictObject({ ...decisionFields, action: z.enum(['APPROVE', 'REJECT', 'REQUEST_CORRECTION']) }),
   z.strictObject({
     ...decisionFields,
     action: z.literal('RESOLVE_AMBIGUITY'),
-    evidenceReferences: z.array(reference).min(1).max(30)
-      .refine((items) => new Set(items.map((item) => item.issueId)).size === items.length),
+    evidenceReferences: references(reference),
+  }),
+  z.strictObject({
+    ...decisionFields,
+    action: z.literal('RESOLVE_AMBIGUITY'),
+    verifiedEvidence: references(independentReference),
   }),
 ])
 
@@ -50,22 +60,26 @@ async function resolveAmbiguity(db, application, actor, decision) {
   const open = (await listIssues(db, run.id)).filter(({ resolution_status }) => resolution_status === 'OPEN')
   const issueById = new Map(open.map((issue) => [issue.id, issue]))
   const document = await findDocument(db, application.id, application.revision)
-  for (const { issueId, page, quote } of decision.evidenceReferences) {
+  const verifiedReferences = []
+  for (const ref of decision.verifiedEvidence ?? decision.evidenceReferences) {
+    const { issueId } = ref
     const issue = issueById.get(issueId)
     if (issue?.issue_code !== 'NAME_AMBIGUOUS' || issue.field !== 'fullName') {
       throw new WorkflowError('BLOCKING_ISSUES', 'Only a current eligible name ambiguity can be resolved by review')
     }
     const source = issue.evidence?.source
+    const { page, quote } = ref.sourceRef ? source ?? {} : ref
     const text = document?.page_text.find((item) => item.page === page)?.text
-    if (source?.page !== page || source.quote !== quote || !text?.includes(quote)) {
+    if (!source || source.page !== page || source.quote !== quote || !text?.includes(quote)) {
       throw new WorkflowError('INVALID_EVIDENCE', 'The reference must match the issue and its current document evidence')
     }
+    verifiedReferences.push({ ...ref, page, quote })
   }
-  if (open.length !== decision.evidenceReferences.length) {
+  if (open.length !== verifiedReferences.length) {
     throw new WorkflowError('BLOCKING_ISSUES', 'Other unresolved issues require correction or review')
   }
 
-  for (const { issueId, ...verified } of decision.evidenceReferences) {
+  for (const { issueId, ...verified } of verifiedReferences) {
     if (!await resolveIssue(db, {
       runId: run.id, issueId, reviewerId: actor.id, reason: decision.reason, verified,
     })) throw new WorkflowError('STALE_VERSION', 'The issue changed. Reload the case and try again.')

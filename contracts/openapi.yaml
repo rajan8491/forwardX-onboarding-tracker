@@ -1,21 +1,23 @@
 openapi: 3.0.3
 info:
   title: OnboardIQ API
-  version: 0.1.0
+  version: 1.0.0
   description: |
-    First team contract for the synthetic customer onboarding demo on build/api.
-    The Available tag identifies implemented endpoints. The Planned tag describes
-    the application and review interfaces for integration. Those routes currently return 404.
+    Integrated customer and reviewer API for the synthetic onboarding demo.
     Send JSON unless the operation specifies multipart form data. JSON bodies are limited
     to 32 KiB. Each response carries X-Request-Id. An API error repeats that ID in error.requestId.
 servers:
+  - url: /api/v1
+    description: Current deployment
   - url: http://localhost:5000/api/v1
     description: Local development (default port)
 tags:
   - name: Available
     description: Implemented on build/api. Sign-in requires configured, seeded accounts.
-  - name: Planned
-    description: Proposed workflow contracts for frontend fixtures and service integration.
+  - name: Applications
+    description: Customer drafts, documents, analysis and role-scoped case details.
+  - name: Review
+    description: Reviewer queue and simulated decisions.
 security:
   - bearerAuth: []
 paths:
@@ -62,7 +64,7 @@ paths:
         '503': { $ref: '#/components/responses/AuthUnavailable' }
   /applications:
     post:
-      tags: [Planned]
+      tags: [Applications]
       operationId: createApplication
       summary: Create a customer draft
       description: Customer only. The server assigns the owner, ID, DRAFT status, revision and version. An empty JSON object starts an incomplete draft.
@@ -81,7 +83,7 @@ paths:
         '500': { $ref: '#/components/responses/Internal' }
         '503': { $ref: '#/components/responses/AuthUnavailable' }
     get:
-      tags: [Planned]
+      tags: [Applications]
       operationId: listApplications
       summary: List my applications
       description: Customer only. The result contains applications owned by the signed-in account.
@@ -99,7 +101,7 @@ paths:
     parameters:
       - { $ref: '#/components/parameters/ApplicationId' }
     get:
-      tags: [Planned]
+      tags: [Applications]
       operationId: getApplication
       summary: Read case detail
       description: The owner or a reviewer can read the current revision. Issues and timeline entries are projected for the caller. Another customer receives 404.
@@ -112,7 +114,7 @@ paths:
         '500': { $ref: '#/components/responses/Internal' }
         '503': { $ref: '#/components/responses/AuthUnavailable' }
     patch:
-      tags: [Planned]
+      tags: [Applications]
       operationId: updateApplication
       summary: Edit the declared fields
       description: Owner only. Supply the current version and at least one draft field. An edit in DRAFT or CORRECTION_REQUIRED creates a new draft revision and invalidates the previous analysis.
@@ -134,7 +136,7 @@ paths:
         '503': { $ref: '#/components/responses/AuthUnavailable' }
   /applications/{id}/document:
     post:
-      tags: [Planned]
+      tags: [Applications]
       operationId: attachDocument
       summary: Attach a synthetic TXT document
       description: Owner only. Send one UTF-8 TXT file up to 2 MiB (2097152 bytes) and the current version. Parsing is bounded to 20000 characters. A replacement creates a new draft revision.
@@ -167,7 +169,7 @@ paths:
         '503': { $ref: '#/components/responses/AuthUnavailable' }
   /applications/{id}/analyze:
     post:
-      tags: [Planned]
+      tags: [Applications]
       operationId: analyzeApplication
       summary: Analyze the current revision
       description: Owner only. Requires all three declared fields and a supported document. Poll case detail while ANALYZING. A provider failure after the run is claimed yields a MANUAL_REVIEW case with a typed issue. Eligible technical failures can be retried before a reviewer acts.
@@ -192,7 +194,7 @@ paths:
         '503': { $ref: '#/components/responses/AuthUnavailable' }
   /review/applications:
     get:
-      tags: [Planned]
+      tags: [Review]
       operationId: listReviewApplications
       summary: Read the review queue
       description: Reviewer only. Filter review cases by status and paginate the result.
@@ -209,7 +211,7 @@ paths:
         '503': { $ref: '#/components/responses/AuthUnavailable' }
   /review/applications/{id}/decision:
     post:
-      tags: [Planned]
+      tags: [Review]
       operationId: recordDecision
       summary: Record a simulated reviewer decision
       description: Reviewer only. Supply the latest version and a reason. Resolving ambiguity requires independently verified evidence for each affected issue. Approval requires READY_FOR_REVIEW and cleared blockers on the latest revision. Material conflicts require customer correction and reanalysis.
@@ -251,16 +253,16 @@ components:
     Limit:
       name: limit
       in: query
-      description: Proposed page size of 20 by default, up to 100 cases.
+      description: Page size of 20 by default, up to 100 cases.
       schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
     Offset:
       name: offset
       in: query
-      schema: { type: integer, minimum: 0, default: 0 }
+      schema: { type: integer, minimum: 0, maximum: 10000, default: 0 }
     Status:
       name: status
       in: query
-      schema: { $ref: '#/components/schemas/Status' }
+      schema: { type: string, enum: [MANUAL_REVIEW, READY_FOR_REVIEW, CORRECTION_REQUIRED, APPROVED, REJECTED] }
   responses:
     Healthy:
       description: Express is serving requests.
@@ -291,7 +293,7 @@ components:
         X-Request-Id: { $ref: '#/components/headers/RequestId' }
       content:
         application/json:
-          schema: { $ref: '#/components/schemas/CaseDetail' }
+          schema: { $ref: '#/components/schemas/CaseSummary' }
     CaseDetail:
       description: Current role-permitted case detail.
       headers:
@@ -519,6 +521,23 @@ components:
               type: string
               enum: [live, mock]
               description: Present when analysis results exist for the current revision.
+            canRetryAnalysis: { type: boolean, description: Customer retry eligibility on this revision. }
+            policyVersion: { type: string, nullable: true, description: Reviewer view. }
+            extractedFields: { type: object, nullable: true, description: Source-checked fields for the reviewer. }
+            availableActions:
+              type: array
+              items: { type: string, enum: [REQUEST_CORRECTION, RESOLVE_AMBIGUITY, APPROVE, REJECT] }
+            reviewDecisions:
+              type: array
+              items:
+                type: object
+                required: [id, action, revision, reason, createdAt]
+                properties:
+                  id: { type: string, format: uuid }
+                  revision: { type: integer }
+                  action: { type: string }
+                  reason: { type: string }
+                  createdAt: { type: string, format: date-time }
             issues:
               type: array
               items: { $ref: '#/components/schemas/Issue' }
@@ -538,7 +557,7 @@ components:
         id:
           type: string
           format: uuid
-          description: Proposed issue identifier supplied to reviewers for a resolvable ambiguity.
+          description: Issue identifier supplied to reviewers for a resolvable ambiguity.
         code:
           type: string
           description: Policy issue such as DOB_CONFLICT, MISSING_FIELD, NAME_AMBIGUOUS, UNREADABLE_DOCUMENT or AI_UNAVAILABLE.
@@ -553,7 +572,16 @@ components:
           properties:
             page: { $ref: '#/components/schemas/PositiveInteger' }
             quote: { type: string }
-        action: { type: string, example: CONFIRM_AND_CORRECT }
+        action: { type: string, nullable: true, example: CONFIRM_AND_CORRECT }
+        resolutionStatus: { type: string, enum: [OPEN, RESOLVED] }
+        verifiedEvidence:
+          type: object
+          nullable: true
+          description: Reviewer view of the confirmed reference and original document citation.
+          properties:
+            sourceRef: { type: string }
+            page: { type: integer }
+            quote: { type: string }
     Decision:
       description: RESOLVE_AMBIGUITY includes the issue IDs and the sources the reviewer independently checked.
       oneOf:
@@ -574,7 +602,7 @@ components:
             verifiedEvidence:
               type: array
               minItems: 1
-              description: Proposed wire format linking each affected issue to an independently checked synthetic source.
+              description: Links each affected issue to an independently checked synthetic source.
               items:
                 type: object
                 additionalProperties: false

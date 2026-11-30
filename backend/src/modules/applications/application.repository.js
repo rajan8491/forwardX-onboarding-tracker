@@ -80,11 +80,27 @@ export async function readCase(db, application, role) {
   const document = await findDocument(db, id, revision)
   const run = await findLatestRun(db, id, revision)
   const issues = run ? await listIssues(db, run.id) : []
+  const open = issues.filter(issue => issue.resolution_status === 'OPEN')
+  const reviewDecisions = await listDecisions(db, id, reviewer)
+  const availableActions = []
+  if (['MANUAL_REVIEW', 'READY_FOR_REVIEW'].includes(application.status)) {
+    availableActions.push('REQUEST_CORRECTION', 'REJECT')
+    if (application.status === 'READY_FOR_REVIEW' && !open.some(issue => issue.blocking)) availableActions.push('APPROVE')
+    if (application.status === 'MANUAL_REVIEW' && open.length &&
+      open.every(issue => issue.issue_code === 'NAME_AMBIGUOUS' && issue.evidence?.source)) availableActions.push('RESOLVE_AMBIGUITY')
+  }
   return {
     ...applicationSummary(application),
     ...(reviewer ? { customerId: application.customer_id } : {}),
     document: documentMetadata(document, reviewer),
     ...(run ? { analysisMode: run.mode } : {}),
+    ...(reviewer ? {
+      availableActions, extractedFields: run?.extracted_fields ?? null, policyVersion: run?.policy_version ?? null,
+    } : {
+      canRetryAnalysis: application.status === 'MANUAL_REVIEW' && ['FAILED', 'EXPIRED'].includes(run?.run_status) &&
+        open.length > 0 && open.every(issue => ['AI_UNAVAILABLE', 'ANALYSIS_EXPIRED'].includes(issue.issue_code)) &&
+        !reviewDecisions.some(decision => decision.revision === revision),
+    }),
     issues: issues.map((issue) => {
       const evidence = issue.evidence ?? {}
       return {
@@ -105,7 +121,7 @@ export async function readCase(db, application, role) {
         } : {}),
       }
     }),
-    timeline: await readAuditEvents(db, id, reviewer),
-    reviewDecisions: await listDecisions(db, id, reviewer),
+    timeline: (await readAuditEvents(db, id, reviewer)).map(event => ({ ...event, status: event.newStatus })),
+    reviewDecisions,
   }
 }

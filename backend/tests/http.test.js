@@ -149,7 +149,7 @@ describe('configuration', () => {
     expect(() => readConfig({ JWT_SECRET: 'sensitive' })).toThrow(/^Invalid settings: JWT_SECRET$/)
     expect(() => readConfig({ CORS_ORIGIN: 'http://localhost/path' })).toThrow(/CORS_ORIGIN/)
     expect(() => readConfig({ CORS_ORIGIN: 'invalid' })).toThrow(/^Invalid settings: CORS_ORIGIN$/)
-    expect(() => readConfig({ AI_MODE: 'live' })).toThrow(/GEMINI_MODEL/)
+    expect(() => readConfig({ AI_MODE: 'live' })).toThrow(/OPENAI_MODEL/)
     expect(readConfig({ AI_MODE: 'live', OPENAI_MODEL: 'test-model', OPENAI_API_KEY: 'test-only' }).AI_MODE)
       .toBe('live')
     expect(() => readConfig({ AI_MODE: 'live', OPENAI_MODEL: 'test-model' })).toThrow(/OPENAI_API_KEY/)

@@ -83,6 +83,13 @@ export function DocumentDetails({ document }) {
     <div className="document-details">
       <span>{document.fileName || document.filename || 'Attached TXT document'}</span>
       {document.parseStatus && <strong>{label(document.parseStatus)}</strong>}
+      {document.pages?.length > 0 && <details>
+        <summary>Read document evidence</summary>
+        {document.pages.map(({ page, text }) => <section key={page}>
+          <h3>Page {page}</h3>
+          <p style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{text}</p>
+        </section>)}
+      </details>}
     </div>
   )
 }
@@ -111,6 +118,7 @@ export function Evidence({ application }) {
                   </dl>
                 )}
                 <EvidenceQuote evidence={issue.evidence} />
+                {issue.verifiedEvidence?.sourceRef && <p>Verified source: {issue.verifiedEvidence.sourceRef}</p>}
                 {unresolved && issue.action && <p className="issue-action">{issueAction(issue)}</p>}
               </li>
             )
@@ -121,10 +129,17 @@ export function Evidence({ application }) {
   )
 }
 
-export function Timeline({ timeline = [] }) {
+export function Timeline({ timeline = [], decisions = [] }) {
   return (
     <section className="panel stack" aria-labelledby="timeline-title">
       <h2 id="timeline-title">Status timeline</h2>
+      {decisions.length > 0 && <div>
+        <h3>Reviewer decisions</h3>
+        <ol>{decisions.map(decision => <li key={decision.id}>
+          <strong>{label(decision.action)}</strong> · {formatTimestamp(decision.createdAt)}
+          <p>{decision.reason}</p>
+        </li>)}</ol>
+      </div>}
       {timeline.length === 0 && <p className="muted">No activity recorded yet.</p>}
       {timeline.length > 0 && (
         <ol className="timeline">

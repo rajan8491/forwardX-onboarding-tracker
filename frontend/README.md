@@ -12,4 +12,4 @@ The development server proxies `/api/v1` to `http://localhost:5000`. Set `ONBOAR
 4. Reopen the case as the customer and check the updated status and timeline. Repeat with the provider-failure fixture to verify manual review and any eligible retry.
 5. Verify keyboard operation and mobile layout. Use a second reviewer session to change the case before submitting a decision in the first session. Check that a stale response refreshes the first view and asks the reviewer to check the new revision.
 
-The team backend must provide the seeded roles, API, workflow and data for a merged-build rehearsal. The ambiguity-resolution UI follows the API branch’s OpenAPI v0.1.0 proposed request shape, `verifiedEvidence: [{ issueId, sourceRef }]`, using the independently checked synthetic source for each eligible issue.
+The integrated API accepts `verifiedEvidence: [{ issueId, sourceRef }]` for each ambiguity resolution. The [root README](../README.md) covers the seeded demo and deployment.

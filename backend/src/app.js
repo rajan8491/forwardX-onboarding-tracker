@@ -5,6 +5,8 @@ import express from 'express'
 import helmet from 'helmet'
 import { createAuth } from './modules/auth/auth.js'
 import { authRouter } from './modules/auth/auth.routes.js'
+import { applicationRouter } from './modules/applications/application.routes.js'
+import { reviewRouter } from './modules/review/review.routes.js'
 import { ApiError, handleError } from './shared/errors.js'
 
 const frontendDist = fileURLToPath(new URL('../../frontend/dist/', import.meta.url))
@@ -13,7 +15,7 @@ const customers = [
   { id: 2, name: 'Northstar Logistics', status: 'Completed' },
 ]
 
-export function createApp({ config, accounts }) {
+export function createApp({ config, accounts, workflow }) {
   const app = express()
   app.disable('x-powered-by')
   app.use((req, res, next) => {
@@ -30,7 +32,15 @@ export function createApp({ config, accounts }) {
   api.use(express.json({ limit: '32kb' }))
   const health = (_req, res) => res.json({ status: 'ok' })
   api.get('/health', health)
-  api.use('/auth', authRouter(createAuth(accounts, config)))
+  const auth = createAuth(accounts, config)
+  api.use('/auth', authRouter(auth))
+  const protectedRoute = [auth.authenticate, (_req, res, next) => {
+    res.set('Cache-Control', 'no-store')
+    if (!workflow) throw new ApiError('WORKFLOW_UNAVAILABLE')
+    next()
+  }]
+  api.use('/applications', protectedRoute, applicationRouter(workflow))
+  api.use('/review', protectedRoute, reviewRouter(workflow))
   app.use('/api/v1', api)
 
   app.get('/api/health', health)
