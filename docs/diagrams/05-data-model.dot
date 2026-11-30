@@ -1,0 +1,13 @@
+digraph G {
+ graph [bgcolor="white",pad="0.3",nodesep="0.42",ranksep="0.65",fontname="DejaVu Sans",labelloc=t,fontsize=20,dpi=160,label="PostgreSQL | relational data model"];
+ node [shape=box,style="rounded,filled",fillcolor="#EAF1F9",color="#526B83",fontname="DejaVu Sans",fontsize=11,margin="0.16,0.12"];
+ edge [color="#60758A",fontname="DejaVu Sans",fontsize=9,arrowsize=0.7]; rankdir=TB;
+ u[label="users\nPK id · unique email\nrole · password_hash",fillcolor="#DCE9F8"];
+ a[label="applications\nPK id · FK customer_id\nstatus · revision · version\ndeclared fields",fillcolor="#DCE9F8"];
+ d[label="documents\nPK id · FK application_id\nrevision · hash · page_text JSONB"];
+ r[label="analysis_runs\nPK id · FK application_id\nrevision · lease · extraction JSONB"];
+ x[label="exceptions\nPK id · FK analysis_run_id\nissue code · blocking · evidence"];
+ v[label="review_decisions\nPK id · FK application_id\nFK reviewer_id · revision · reason"];
+ e[label="audit_events\nPK id · FK application_id\nFK actor_id · state · action · time",fillcolor="#E0F3EB"];
+ u->a[label="1 : many"]; a->d[label="1 : many"]; a->r[label="1 : many"]; r->x[label="1 : many"]; a->v[label="1 : many"]; a->e[label="1 : many"]; u->v[style=dashed,constraint=false,label="reviewer"]; u->e[style=dashed,constraint=false,label="actor (optional)"]; u->x[style=dashed,constraint=false,label="resolver (optional)"]; {rank=same;d;r;v;e}
+}
