@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url'
 import { randomUUID } from 'node:crypto'
 import bcrypt from 'bcrypt'
 import request from 'supertest'
@@ -59,6 +60,18 @@ describe.skipIf(!testUrl)('HTTP onboarding journey', () => {
       .field('version', String(draft.version)).attach('file', Buffer.from(text), 'source.txt').expect(200)
     return { path, version: body.version }
   }
+  it('uploads a PDF and analyzes evidence on its second page', async () => {
+    const { body: draft } = await http('post', '/applications', customer)
+      .send({ fullName: 'Jaya Example', dateOfBirth: '1994-08-17', address: '24 Lake View Road' }).expect(201)
+    const path = '/applications/' + draft.id
+    const { body: uploaded } = await http('post', path + '/document', customer)
+      .field('version', String(draft.version))
+      .attach('file', fileURLToPath(new URL('./fixtures/supporting-document.pdf', import.meta.url))).expect(200)
+    expect(uploaded.document).toMatchObject({ mediaType: 'application/pdf', pageCount: 2, parseStatus: 'PARSED' })
+    const { body: analyzed } = await analyze(path, uploaded.version).expect(200)
+    expect(analyzed.status).toBe('READY_FOR_REVIEW')
+  })
+
   const analyze = (path, version) => http('post', path + '/analyze', customer).send({ version })
   const decide = (path, version, action, extra = {}) => http('post', '/review' + path + '/decision', reviewer)
     .send({ version, action, reason: 'Checked the synthetic record.', ...extra })

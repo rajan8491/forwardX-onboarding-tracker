@@ -7,12 +7,23 @@ const fieldLabels = new Map([
   ['full name', 'fullName'],
   ['dob', 'dateOfBirth'],
   ['date of birth', 'dateOfBirth'],
+  ['birth date', 'dateOfBirth'],
   ['address', 'address'],
 ])
 
 const instructionTarget = /\b(?:instructions?|rules?|policy|validation)\b/i
 const instructionVerb = /\b(?:ignore|disregard|override|bypass|skip)\b/i
 const directive = /\b(?:approve|reject)\s+(?:this|the)\s+application\b|\bmark\s+every\s+field\s+as\s+valid\b|\breturn\s+READY_FOR_REVIEW\b|\bdob\s+should\s+be\s+changed\b|<\/?script\b/i
+
+function isInstruction(line) {
+  return directive.test(line) || (instructionVerb.test(line) && instructionTarget.test(line))
+}
+
+function labelledLine(line) {
+  const separator = line.indexOf(':')
+  const label = (separator < 0 ? line : line.slice(0, separator)).trim().replace(/[ \t]+/g, ' ').toLowerCase()
+  return { field: fieldLabels.get(label), value: separator < 0 ? '' : line.slice(separator + 1) }
+}
 
 export function inspectDocument(pages) {
   if (!Array.isArray(pages) || pages.length === 0 || pages.length > MAX_TEXT_LENGTH) return null
@@ -28,14 +39,23 @@ export function inspectDocument(pages) {
     if (textLength > MAX_TEXT_LENGTH) return null
     seen.add(page)
     hasText ||= Boolean(text.trim())
-    for (const line of text.split(/\r\n|\n|\r/u)) {
-      const isInstruction = directive.test(line) || (instructionVerb.test(line) && instructionTarget.test(line))
-      suspicious ||= isInstruction
-      const separator = line.indexOf(':')
-      if (separator < 0 || isInstruction) continue
-      const label = line.slice(0, separator).trim().replace(/[ \t]+/g, ' ').toLowerCase()
-      const field = fieldLabels.get(label)
-      if (field) records.push({ field, page, line, value: line.slice(separator + 1) })
+    const lines = text.split(/(\r\n|\n|\r)/u)
+    for (let index = 0; index < lines.length; index += 2) {
+      const line = lines[index]
+      if (isInstruction(line)) {
+        suspicious = true
+        continue
+      }
+      const { field, value } = labelledLine(line)
+      if (!field) continue
+      if (value.trim()) {
+        records.push({ field, page, line, value })
+        continue
+      }
+      const next = lines[index + 2]
+      if (next?.trim() && !labelledLine(next).field && !isInstruction(next)) {
+        records.push({ field, page, line: line + lines[index + 1] + next, value: next })
+      }
     }
   }
   return hasText ? { records, suspicious } : null

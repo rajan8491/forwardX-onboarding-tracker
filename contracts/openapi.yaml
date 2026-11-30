@@ -138,8 +138,8 @@ paths:
     post:
       tags: [Applications]
       operationId: attachDocument
-      summary: Attach a synthetic TXT document
-      description: Owner only. Send one UTF-8 TXT file up to 2 MiB (2097152 bytes) and the current version. Parsing is bounded to 20000 characters. A replacement creates a new draft revision.
+      summary: Attach a synthetic TXT or PDF document
+      description: Owner only. Send one UTF-8 TXT or unencrypted PDF file up to 2 MiB (2097152 bytes) and the current version. PDF files can have up to five pages. Parsing is bounded to 20000 characters. A replacement creates a new draft revision.
       parameters:
         - { $ref: '#/components/parameters/ApplicationId' }
       requestBody:
@@ -154,7 +154,7 @@ paths:
                 file: { type: string, format: binary }
                 version: { $ref: '#/components/schemas/PositiveInteger' }
             encoding:
-              file: { contentType: text/plain }
+              file: { contentType: 'text/plain, application/pdf' }
       responses:
         '200': { $ref: '#/components/responses/CaseDetail' }
         '400': { $ref: '#/components/responses/InvalidInput' }

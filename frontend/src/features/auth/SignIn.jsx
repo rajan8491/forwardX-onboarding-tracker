@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { Message, PageTitle } from '../../shared/ui'
 
-export default function SignIn({ api, onSignIn, sessionExpired }) {
+export default function SignIn({ api, onSignIn, onShowSignup, sessionExpired }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
   const signingIn = useRef(false)
@@ -36,7 +36,6 @@ export default function SignIn({ api, onSignIn, sessionExpired }) {
     <section className="panel sign-in stack" aria-labelledby="sign-in-title">
       <div className="stack compact" id="sign-in-title">
         <PageTitle>Sign in to OnboardIQ</PageTitle>
-        <p className="muted">Use your seeded customer or reviewer account.</p>
       </div>
       {sessionExpired && <Message error>Your session expired. Sign in again to continue.</Message>}
       {error && <Message error requestId={error.requestId}>{error.message}</Message>}
@@ -51,6 +50,7 @@ export default function SignIn({ api, onSignIn, sessionExpired }) {
         </div>
         <button type="submit" className="button button-primary" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
       </form>
+      <button type="button" className="button button-secondary" disabled={busy} onClick={onShowSignup}>Create an account</button>
     </section>
   )
 }

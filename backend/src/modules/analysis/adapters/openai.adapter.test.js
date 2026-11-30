@@ -55,6 +55,18 @@ test('mock represents absent and conflicting labelled fields without guessing', 
   assert.deepEqual(result.fields.dateOfBirth, { value: null, page: null, quote: null, status: 'ambiguous' })
 })
 
+test('mock extracts split labels with verbatim quotes and leaves ambiguous slash dates unresolved', async () => {
+  const adapter = createMockAdapter()
+  const source = 'Full Name\r\nJaya Example\r\nDate of Birth\r\n14/08/1998\r\nAddress\r\n24 Lake View Road'
+  const { fields } = await adapter.extract(source)
+  assert.equal(fields.fullName.value, 'Jaya Example')
+  assert.equal(fields.dateOfBirth.value, '1998-08-14')
+  assert.equal(fields.dateOfBirth.quote, 'Date of Birth\r\n14/08/1998')
+  assert.equal(fields.address.value, '24 Lake View Road')
+  const ambiguous = await adapter.extract(source.replace('14/08/1998', '04/08/1998'))
+  assert.equal(ambiguous.fields.dateOfBirth.status, 'ambiguous')
+})
+
 test('live adapter returns live model and prompt metadata after structured output', async (t) => {
   const previous = process.env.OPENAI_API_KEY
   process.env.OPENAI_API_KEY = 'test-only'

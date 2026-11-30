@@ -81,7 +81,7 @@ export function DocumentDetails({ document }) {
   if (!document) return <p className="muted">No document attached.</p>
   return (
     <div className="document-details">
-      <span>{document.fileName || document.filename || 'Attached TXT document'}</span>
+      <span>{document.fileName || document.filename || (document.mediaType === 'application/pdf' ? 'Attached PDF document' : 'Attached TXT document')}</span>
       {document.parseStatus && <strong>{label(document.parseStatus)}</strong>}
       {document.pages?.length > 0 && <details>
         <summary>Read document evidence</summary>

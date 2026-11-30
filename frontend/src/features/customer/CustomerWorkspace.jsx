@@ -52,12 +52,12 @@ function DocumentUpload({ document, disabled, onUpload }) {
 
   async function submit(event) {
     event.preventDefault()
-    if (!file || !/\.txt$/i.test(file.name)) {
-      setError('Choose a TXT document.')
+    if (!file || !/\.(txt|pdf)$/i.test(file.name)) {
+      setError('Choose a TXT or PDF document.')
       return
     }
     if (file.size > MAX_FILE_SIZE) {
-      setError('Choose a TXT document no larger than 2 MiB.')
+      setError('Choose a TXT or PDF document no larger than 2 MiB.')
       return
     }
 
@@ -75,10 +75,10 @@ function DocumentUpload({ document, disabled, onUpload }) {
       <DocumentDetails document={document} />
       <form className="stack" onSubmit={submit}>
         <div className="field">
-          <label htmlFor="document-file">Synthetic TXT document</label>
-          <input id="document-file" name="file" type="file" accept=".txt,text/plain" aria-describedby="document-help" required disabled={disabled}
+          <label htmlFor="document-file">Synthetic TXT or PDF document</label>
+          <input id="document-file" name="file" type="file" accept=".txt,.pdf,text/plain,application/pdf" aria-describedby="document-help" required disabled={disabled}
             onChange={(event) => { setFile(event.target.files?.[0] ?? null); setError('') }} />
-          <p className="muted" id="document-help">UTF-8 plain text, up to 2 MiB.</p>
+          <p className="muted" id="document-help">Up to 2 MiB. PDFs can have up to five pages. Use a PDF with selectable text for automatic analysis.</p>
         </div>
         {error && <Message error>{error}</Message>}
         <button className="button button-secondary align-start" type="submit" disabled={disabled || !file}>{document ? 'Replace document' : 'Attach document'}</button>

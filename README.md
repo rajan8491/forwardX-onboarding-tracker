@@ -1,10 +1,10 @@
 # OnboardIQ
 
-OnboardIQ is a synthetic customer-onboarding demo. Customers register with a username and a supporting UTF-8 TXT document, track their application, correct requested details, and see the final employee decision. The backend uses PostgreSQL, Express, bcrypt password hashes, short-lived JWTs, and parameterized SQL. The browser keeps its token and passwords in memory.
+OnboardIQ is a synthetic customer-onboarding demo. Customers register with an email address, attach a supporting UTF-8 TXT or PDF document, track their application, correct requested details, and see the final employee decision. Uploads can be up to 2 MiB, and PDFs can have up to five pages. PDFs without selectable text go to manual review. The backend uses PostgreSQL, Express, bcrypt password hashes, short-lived JWTs, and parameterized SQL. The browser keeps its token and passwords in memory.
 
 ## Requirements
 
-- Node.js 20.19+ (Node 22+ recommended)
+- Node.js 22.13+ (Node 24 recommended)
 - PostgreSQL 15+
 
 ## Local setup

@@ -54,7 +54,7 @@ Express constructs the workflow with the application PostgreSQL pool, verifies t
 | Entry point | Calls |
 | --- | --- |
 | `createApplicationService({ pool })` | `create(actor, fields)`, `list(actor, query)`, `get(actor, id)`, `update(actor, id, { version, ...fields })` |
-| `uploadTxt` and `createDocumentService({ pool })` | Run `uploadTxt` after auth. Invoke `upload(actor, id, { version: req.body.version, document: req.document })`. |
+| `uploadDocument` and `createDocumentService({ pool })` | Run `uploadDocument` after auth. Invoke `upload(actor, id, { version: req.body.version, document: req.document })`. |
 | `createAnalysisService({ pool, provider, extractionSchema, evaluate, policyVersion })` | `analyze(actor, id, { version })` |
 | `createReviewService({ pool })` | `list(actor, query)`, `decide(actor, id, { version, action, reason, verifiedEvidence })` |
 

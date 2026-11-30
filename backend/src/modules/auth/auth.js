@@ -17,15 +17,25 @@ export function createAuth(accounts, config) {
     return accounts
   }
 
+  function session(account) {
+    const accessToken = jwt.sign({}, config.JWT_SECRET, {
+      ...tokenOptions, algorithm: 'HS256', subject: account.id, expiresIn: '15m',
+    })
+    return { accessToken, user: publicUser(account) }
+  }
+
   return {
+    async register({ email, password }) {
+      const directory = requireAccounts()
+      const account = await directory.createCustomer(email, await bcrypt.hash(password, 12))
+      if (!account) throw new ApiError('DUPLICATE_EMAIL')
+      return session(account)
+    },
     async login({ email, password }) {
       const account = await requireAccounts().findByEmail(email)
       const matches = await bcrypt.compare(password, account?.password_hash ?? unusedHash)
       if (!account?.active || !matches) throw new ApiError('INVALID_CREDENTIALS')
-      const accessToken = jwt.sign({}, config.JWT_SECRET, {
-        ...tokenOptions, algorithm: 'HS256', subject: account.id, expiresIn: '15m',
-      })
-      return { accessToken, user: publicUser(account) }
+      return session(account)
     },
     async authenticate(req, _res, next) {
       const match = /^Bearer ([^\s]+)$/i.exec(req.get('authorization') ?? '')

@@ -18,6 +18,15 @@ export function normalizeDate(value) {
   if (!text) return null
   const iso = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text)
   const named = /^(\d{1,2}) ([a-z]+) (\d{4})$/.exec(text)
+  const numeric = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(text)
+  if (numeric) {
+    const [, first, second, year] = numeric
+    const dayFirst = Number(first) > 12 && Number(second) <= 12
+    const monthFirst = Number(second) > 12 && Number(first) <= 12
+    if (!dayFirst && !monthFirst) return null
+    const [day, month] = dayFirst ? [first, second] : [second, first]
+    return normalizeDate(`${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`)
+  }
   if (!iso && !named) return null
   const year = Number(iso?.[1] ?? named[3])
   const month = iso ? Number(iso[2]) : months.findIndex(name => name === named[2] || name.slice(0, 3) === named[2]) + 1

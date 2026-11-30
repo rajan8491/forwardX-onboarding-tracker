@@ -1,4 +1,4 @@
-import test from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import {normalizeUsername,validDob,validateRegistration} from '../src/modules/auth/auth.validation.js'
 import {parseTxtUpload} from '../src/modules/documents/text-parser.js'

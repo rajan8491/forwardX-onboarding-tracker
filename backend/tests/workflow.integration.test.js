@@ -10,7 +10,7 @@ import { resetDemo, seedDemoAccounts } from '../db/seeds/demo.js'
 import { createAnalysisService, recoverExpiredAnalyses } from '../src/modules/analysis/analysis.service.js'
 import { createApplicationService } from '../src/modules/applications/application.service.js'
 import { createDocumentService, parseTxt } from '../src/modules/documents/document.service.js'
-import { uploadTxt } from '../src/modules/documents/document.upload.js'
+import { uploadDocument } from '../src/modules/documents/document.upload.js'
 import { createReviewService } from '../src/modules/review/review.service.js'
 
 const testUrl = process.env.TEST_DATABASE_URL
@@ -183,7 +183,7 @@ describe.skipIf(!testUrl)('PostgreSQL onboarding workflow', () => {
   it('stores a TXT revision and limits page text to the reviewer projection', async () => {
     const application = await applications.create(customer, declared)
     const app = express()
-    app.post('/:id/document', uploadTxt, async (req, res) => {
+    app.post('/:id/document', uploadDocument, async (req, res) => {
       res.json(await documents.upload(customer, req.params.id, {
         version: req.body.version, document: req.document,
       }))

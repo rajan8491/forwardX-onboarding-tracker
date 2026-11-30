@@ -1,6 +1,6 @@
 import { Router } from 'express'
 import { accountLimit, media, pageOptions, role } from '../../middleware/workflow.js'
-import { uploadTxt } from '../documents/document.upload.js'
+import { uploadDocument } from '../documents/document.upload.js'
 import { declaredFieldNames } from './workflow-input.js'
 
 export function applicationRouter(workflow) {
@@ -24,7 +24,7 @@ export function applicationRouter(workflow) {
     }
     res.json(await workflow.applications.update(req.actor, req.params.id, changes))
   })
-  router.post('/:id/document', customer, accountLimit(10), media('multipart/form-data'), uploadTxt, async (req, res) => {
+  router.post('/:id/document', customer, accountLimit(10), media('multipart/form-data'), uploadDocument, async (req, res) => {
     res.json(await workflow.documents.upload(req.actor, req.params.id, { ...req.body, document: req.document }))
   })
   router.post('/:id/analyze', customer, accountLimit(3), json, async (req, res) => {

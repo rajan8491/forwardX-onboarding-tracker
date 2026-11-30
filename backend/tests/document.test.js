@@ -2,7 +2,7 @@ import express from 'express'
 import request from 'supertest'
 import { describe, expect, it } from 'vitest'
 import { MAX_FILE_BYTES, parseTxt } from '../src/modules/documents/document.service.js'
-import { uploadTxt } from '../src/modules/documents/document.upload.js'
+import { uploadDocument } from '../src/modules/documents/document.upload.js'
 
 const file = (buffer, overrides = {}) => ({
   buffer, originalname: 'evidence.txt', mimetype: 'text/plain', ...overrides,
@@ -36,7 +36,7 @@ describe('TXT intake', () => {
 
   it('requires one file and a version and drops the raw file from the request', async () => {
     const app = express()
-    app.post('/', uploadTxt, (req, res) => res.json({
+    app.post('/', uploadDocument, (req, res) => res.json({
       version: req.body.version, document: req.document, hasFile: 'file' in req,
     }))
     app.use((error, _req, res, _next) => {

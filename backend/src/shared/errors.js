@@ -2,6 +2,8 @@ import { WorkflowError } from '../modules/applications/workflow-input.js'
 
 const errors = {
   INVALID_INPUT: [400, 'Invalid request.'],
+  INVALID_SIGNUP: [400, 'Enter a valid email and a password with at least 10 characters and at most 72 UTF-8 bytes.'],
+  DUPLICATE_EMAIL: [409, 'An account with that email already exists. Sign in to continue.'],
   INVALID_CREDENTIALS: [401, 'Invalid email or password.'],
   UNAUTHORIZED: [401, 'A valid bearer token is required.'],
   FORBIDDEN: [403, 'Forbidden.'],
@@ -10,7 +12,7 @@ const errors = {
   UNSUPPORTED_MEDIA_TYPE: [415, 'Unsupported media type.'],
   RATE_LIMITED: [429, 'Too many requests. Please try again later.'],
   INTERNAL_ERROR: [500, 'An unexpected error occurred.'],
-  AUTH_UNAVAILABLE: [503, 'Sign-in is temporarily unavailable.'],
+  AUTH_UNAVAILABLE: [503, 'Authentication is temporarily unavailable.'],
   WORKFLOW_UNAVAILABLE: [503, 'The application workflow is temporarily unavailable.'],
   INVALID_EVIDENCE: [400, 'Check the evidence references for the current revision.'],
   UNAUTHENTICATED: [401, 'A valid bearer token is required.'],
@@ -20,8 +22,8 @@ const errors = {
   ANALYSIS_ACTIVE: [409, 'An analysis is already in progress.'],
   ANALYSIS_REQUIRED: [409, 'The current revision requires a completed analysis.'],
   BLOCKING_ISSUES: [409, 'Resolve the outstanding issues before proceeding.'],
-  DOCUMENT_TOO_LARGE: [413, 'The document exceeds the upload or text limit.'],
-  UNSUPPORTED_DOCUMENT: [415, 'Upload a UTF-8 TXT document.'],
+  DOCUMENT_TOO_LARGE: [413, 'The document exceeds the file size, page, or extracted text limit.'],
+  UNSUPPORTED_DOCUMENT: [415, 'Upload a valid UTF-8 TXT file or an unencrypted PDF.'],
 }
 
 export class ApiError extends Error {
