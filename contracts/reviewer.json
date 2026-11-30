@@ -1,0 +1,60 @@
+{
+  "me": {
+    "user": {
+      "id": "cf29e305-f5bd-4487-ac84-aeb849ecb2c5",
+      "email": "reviewer@example.test",
+      "role": "REVIEWER"
+    }
+  },
+  "queue": {
+    "items": [{
+      "id": "94cd7af9-5664-40a0-9a5c-1da184f93772",
+      "status": "MANUAL_REVIEW",
+      "revision": 2,
+      "version": 4
+    }],
+    "limit": 20,
+    "offset": 0
+  },
+  "detail": {
+    "id": "94cd7af9-5664-40a0-9a5c-1da184f93772",
+    "status": "MANUAL_REVIEW",
+    "revision": 2,
+    "version": 4,
+    "fullName": "Avery Chen",
+    "dateOfBirth": "2001-05-15",
+    "address": "8 Example Road",
+    "analysisMode": "mock",
+    "document": { "mediaType": "text/plain", "revision": 2 },
+    "issues": [{
+      "id": "ee3de248-8305-4696-a195-7ab0a7108c95",
+      "code": "NAME_AMBIGUOUS",
+      "field": "fullName",
+      "blocking": true,
+      "declared": "Avery Chen",
+      "extracted": "A. Chen",
+      "evidence": { "page": 1, "quote": "Name: A. Chen" },
+      "action": "REQUEST_CORRECTION"
+    }],
+    "timeline": [
+      { "status": "DRAFT", "revision": 1, "createdAt": "2026-11-30T09:00:00Z" },
+      { "status": "DRAFT", "revision": 2, "createdAt": "2026-11-30T09:01:00Z" },
+      { "status": "ANALYZING", "revision": 2, "createdAt": "2026-11-30T09:02:00Z" },
+      { "status": "MANUAL_REVIEW", "revision": 2, "createdAt": "2026-11-30T09:02:01Z" }
+    ]
+  },
+  "decisionRequest": {
+    "version": 4,
+    "action": "REQUEST_CORRECTION",
+    "reason": "Please provide a synthetic document showing the full name."
+  },
+  "resolveAmbiguityRequest": {
+    "version": 4,
+    "action": "RESOLVE_AMBIGUITY",
+    "reason": "The independently checked synthetic register lists Avery Chen as the full name.",
+    "verifiedEvidence": [{
+      "issueId": "ee3de248-8305-4696-a195-7ab0a7108c95",
+      "sourceRef": "synthetic-register/record-12"
+    }]
+  }
+}
